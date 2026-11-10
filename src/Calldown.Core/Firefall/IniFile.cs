@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-namespace Calldown.AppHost.Firefall;
+namespace Calldown.Core.Firefall;
 
-internal static partial class IniFile
+public static partial class IniFile
 {
     public static List<string> SetValue(
         IReadOnlyList<string> lines,

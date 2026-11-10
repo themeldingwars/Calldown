@@ -13,7 +13,10 @@
     <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
-    <PackageReference Include="FauFau" Version="2.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Calldown.Core\Calldown.Core.csproj" />
   </ItemGroup>
 
   <!-- Only so the AppHost builds them, AddDotnetProject starts them by path -->

@@ -1,16 +1,16 @@
 using FauFau.Hax;
 using FauFau.Hax.Patches;
 
-namespace Calldown.AppHost.Firefall;
+namespace Calldown.Core.Firefall;
 
-internal enum RedHandedState
+public enum RedHandedState
 {
     Unknown,
     Unpatched,
     Patched,
 }
 
-internal static class RedHandedPatch
+public static class RedHandedPatch
 {
     public static RedHandedState Detect(string exePath)
     {

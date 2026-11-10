@@ -1,8 +1,8 @@
-namespace Calldown.AppHost.Firefall;
+namespace Calldown.Core.Firefall;
 
 // The client streamed the virtual texture levels and the dialogue media banks from dl.firefall.com,
 // RIN serves them from the streaming-assets-path drop folder instead
-internal static class StreamingAssets
+public static class StreamingAssets
 {
     // Keep in sync with RIN.WebAPI's StreamingAssets.RequestPath
     private const string RequestPath = "/dl";

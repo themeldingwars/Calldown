@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Calldown.AppHost.Firefall;
+namespace Calldown.Core.Firefall;
 
-internal enum ScreenMode
+public enum ScreenMode
 {
     Keep,
     Windowed,
@@ -11,7 +11,7 @@ internal enum ScreenMode
     Fullscreen,
 }
 
-internal static class ClientSettings
+public static class ClientSettings
 {
     private static readonly Dictionary<string, int> NamedKeys = new(
         StringComparer.OrdinalIgnoreCase

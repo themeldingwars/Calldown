@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace Calldown.AppHost.Firefall;
+namespace Calldown.Core.Firefall;
 
-internal sealed record FirefallInstall(string Root)
+public sealed record FirefallInstall(string Root)
 {
     public string SystemDir => Path.Combine(Root, "system");
     public string BinDir => Path.Combine(SystemDir, "bin");

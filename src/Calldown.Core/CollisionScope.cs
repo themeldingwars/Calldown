@@ -1,6 +1,6 @@
-namespace Calldown.AppHost;
+namespace Calldown.Core;
 
-internal sealed record CollisionScope(string Name, bool Enabled, bool IncludeAssets)
+public sealed record CollisionScope(string Name, bool Enabled, bool IncludeAssets)
 {
     public static readonly CollisionScope Off = new("off", false, false);
     public static readonly CollisionScope Zone = new("zone", true, false);

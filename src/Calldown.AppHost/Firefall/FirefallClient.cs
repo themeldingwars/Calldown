@@ -1,14 +1,13 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Calldown.Core.Firefall;
 using Microsoft.Extensions.Logging;
 
 namespace Calldown.AppHost.Firefall;
 
 internal static class FirefallClient
 {
-    private const string BackupSuffix = ".calldown.bak";
-
     private static readonly InteractionInput[] OptionArguments =
     [
         new()
@@ -97,7 +96,7 @@ internal static class FirefallClient
                 new CommandOptions
                 {
                     Description =
-                        $"Points {install.FirefallIni} at this stack's RIN.WebAPI and patches FirefallClient.exe to bypass RedHanded. The original files are kept with a {BackupSuffix} suffix",
+                        $"Points {install.FirefallIni} at this stack's RIN.WebAPI and patches FirefallClient.exe to bypass RedHanded. The original files are kept with a {ClientSetup.BackupSuffix} suffix",
                     IconName = "Settings",
                     IsHighlighted = true,
                 }
@@ -183,84 +182,7 @@ internal static class FirefallClient
         FirefallInstall install,
         string operatorHost,
         ILogger logger
-    )
-    {
-        if (!File.Exists(install.FirefallIni))
-        {
-            return CommandResults.Failure(
-                $"{install.FirefallIni} doesn't exist, start the client once through Steam first"
-            );
-        }
-
-        try
-        {
-            Backup(install.FirefallIni, logger);
-
-            var lines = File.ReadAllLines(install.FirefallIni).ToList();
-            lines = IniFile.SetValue(lines, "Config", "OperatorHost", $"\"{operatorHost}\"");
-            lines = IniFile.SetValue(lines, "UI", "PlayIntroMovie", "false");
-            foreach (var (key, value) in StreamingAssets.IniValues(operatorHost))
-            {
-                lines = IniFile.SetValue(lines, "FilePaths", key, $"\"{value}\"");
-            }
-
-            File.WriteAllLines(install.FirefallIni, lines);
-            logger.LogInformation("Set OperatorHost and the streaming asset paths to {OperatorHost}", operatorHost);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return CommandResults.Failure(
-                $"No write access to {install.Root}. Give your user write access to that folder, or run the AppHost elevated."
-            );
-        }
-
-        var redHanded = RedHandedPatch.Detect(install.ClientExe);
-        logger.LogInformation("RedHanded check of {Exe}: {State}", install.ClientExe, redHanded);
-
-        return redHanded switch
-        {
-            RedHandedState.Patched => CommandResults.Success($"Client now uses {operatorHost}"),
-            RedHandedState.Unpatched => PatchRedHanded(install, operatorHost, logger),
-            _ => CommandResults.Success(
-                $"Client now uses {operatorHost}. Couldn't tell whether FirefallClient.exe bypasses RedHanded."
-            ),
-        };
-    }
-
-    private static ExecuteCommandResult PatchRedHanded(
-        FirefallInstall install,
-        string operatorHost,
-        ILogger logger
-    )
-    {
-        try
-        {
-            Backup(install.ClientExe, logger);
-
-            var result = RedHandedPatch.Apply(install.ClientExe);
-            if (!result.Success)
-            {
-                return CommandResults.Failure(
-                    $"Client now uses {operatorHost}, but FirefallClient.exe couldn't be patched to bypass RedHanded: {result.Message}"
-                );
-            }
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return CommandResults.Failure(
-                $"Client now uses {operatorHost}, but there's no write access to {install.BinDir} to patch out RedHanded. Give your user write access to that folder, or run the AppHost elevated."
-            );
-        }
-        catch (IOException e)
-        {
-            return CommandResults.Failure(
-                $"Client now uses {operatorHost}, but FirefallClient.exe couldn't be patched to bypass RedHanded, close the client and try again: {e.Message}"
-            );
-        }
-
-        logger.LogInformation("Patched {Exe} to bypass RedHanded", install.ClientExe);
-        return CommandResults.Success($"Client now uses {operatorHost} and bypasses RedHanded");
-    }
+    ) => ToCommandResult(ClientSetup.Configure(install, operatorHost, logger));
 
     private static ExecuteCommandResult ApplyOptions(
         FirefallInstall install,
@@ -304,7 +226,7 @@ internal static class FirefallClient
         {
             if (logLevel != "keep")
             {
-                Backup(install.FirefallIni, ctx.Logger);
+                ClientSetup.Backup(install.FirefallIni, ctx.Logger);
                 File.WriteAllLines(
                     install.FirefallIni,
                     ClientSettings.SetDebugLogging(File.ReadAllLines(install.FirefallIni), logLevel)
@@ -320,7 +242,7 @@ internal static class FirefallClient
 
             if (screenMode != ScreenMode.Keep)
             {
-                Backup(install.SettingsCon, ctx.Logger);
+                ClientSetup.Backup(install.SettingsCon, ctx.Logger);
                 ClientSettings.SetScreenMode(
                     install.SettingsCon,
                     screenMode,
@@ -342,7 +264,7 @@ internal static class FirefallClient
 
             if (keyCode is not null)
             {
-                Backup(install.Keybinds, ctx.Logger);
+                ClientSetup.Backup(install.Keybinds, ctx.Logger);
                 ClientSettings.SetExitVehicleKey(install.Keybinds, keyCode.Value);
 
                 done.Add($"leave vehicle on {keyArgument.Trim()}");
@@ -369,47 +291,11 @@ internal static class FirefallClient
             : CommandResults.Success($"Client set to {string.Join(", ", done)}");
     }
 
-    private static ExecuteCommandResult Restore(FirefallInstall install, ILogger logger)
-    {
-        var restored = new List<string>();
+    private static ExecuteCommandResult Restore(FirefallInstall install, ILogger logger) =>
+        ToCommandResult(ClientSetup.Restore(install, logger));
 
-        try
-        {
-            foreach (
-                var file in new[]
-                {
-                    install.FirefallIni,
-                    install.ClientExe,
-                    install.SettingsCon,
-                    install.Keybinds,
-                }
-            )
-            {
-                var backup = file + BackupSuffix;
-                if (!File.Exists(backup))
-                {
-                    continue;
-                }
-
-                File.Copy(backup, file, overwrite: true);
-                File.Delete(backup);
-                restored.Add(Path.GetFileName(file));
-                logger.LogInformation("Restored {File} from {Backup}", file, backup);
-            }
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return CommandResults.Failure(
-                $"No write access to {install.Root} or {install.WritePath}"
-            );
-        }
-
-        return restored.Count == 0
-            ? CommandResults.Failure(
-                "There are no backups, the client commands haven't changed anything yet"
-            )
-            : CommandResults.Success($"Restored {string.Join(", ", restored)}");
-    }
+    private static ExecuteCommandResult ToCommandResult(SetupResult result) =>
+        result.Success ? CommandResults.Success(result.Message) : CommandResults.Failure(result.Message);
 
     private static ResourceCommandState OnlyWhileStopped(UpdateCommandStateContext ctx)
     {
@@ -420,18 +306,6 @@ internal static class FirefallClient
             || state == KnownResourceStates.Stopping
             ? ResourceCommandState.Disabled
             : ResourceCommandState.Enabled;
-    }
-
-    private static void Backup(string file, ILogger logger)
-    {
-        var backup = file + BackupSuffix;
-        if (!File.Exists(file) || File.Exists(backup))
-        {
-            return;
-        }
-
-        File.Copy(file, backup);
-        logger.LogInformation("Backed up {File} to {Backup}", file, backup);
     }
 
     private static async Task<ExecuteCommandResult> CreateAccountAsync(
