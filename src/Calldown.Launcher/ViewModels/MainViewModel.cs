@@ -258,6 +258,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var result = ClientSetup.Restore(Install, FileLogger.Instance);
+        RinCertificate.Untrust();
         Message = result.Message;
     }
 

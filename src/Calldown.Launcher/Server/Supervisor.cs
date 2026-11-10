@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using Calldown.Core;
 using Calldown.Core.Firefall;
 
@@ -88,7 +89,18 @@ public sealed class Supervisor
                 return false;
             }
 
-            Configure(install);
+            try
+            {
+                Configure(install);
+            }
+            catch (CryptographicException e)
+            {
+                RinWebApi.Set(
+                    PartState.Failed,
+                    $"Windows didn't trust RIN's certificate, the game only talks to RIN when it does: {e.Message}"
+                );
+                return false;
+            }
 
             if (!await DbSetup.StartAsync(token))
             {
