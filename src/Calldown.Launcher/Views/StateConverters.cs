@@ -10,9 +10,9 @@ public static class StateConverters
     public static readonly IValueConverter Glyph = new FuncValueConverter<PartState, string>(state =>
         state switch
         {
-            PartState.Ready => "✔",
+            PartState.Ready => "✓",
             PartState.Starting => "◐",
-            PartState.Failed => "✖",
+            PartState.Failed => "✕",
             _ => "○",
         }
     );

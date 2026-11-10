@@ -6,26 +6,21 @@
         x:Class="Calldown.Launcher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Calldown"
-        Width="1000" Height="620" MinWidth="760" MinHeight="520"
+        Icon="/Assets/calldown.ico"
+        Width="1040" Height="737" CanResize="False"
+        SystemDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent"
         WindowStartupLocation="CenterScreen">
-
-  <Window.Background>
-    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-      <GradientStop Offset="0" Color="#1B2230" />
-      <GradientStop Offset="1" Color="#0E1118" />
-    </LinearGradientBrush>
-  </Window.Background>
 
   <Window.DataTemplates>
     <DataTemplate DataType="server:ServerPart">
-      <Grid ColumnDefinitions="28,170,*" RowDefinitions="Auto,Auto" Margin="0,6">
+      <Grid ColumnDefinitions="24,104,*" RowDefinitions="Auto,Auto" Margin="0,5">
         <TextBlock Text="{Binding State, Converter={x:Static views:StateConverters.Glyph}}"
                    Foreground="{Binding State, Converter={x:Static views:StateConverters.Brush}}"
-                   FontSize="16" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="muted" TextTrimming="CharacterEllipsis"
-                   VerticalAlignment="Center" ToolTip.Tip="{Binding Status}" />
-        <ProgressBar Grid.Row="1" Grid.Column="2" Minimum="0" Maximum="1" Height="6" Margin="0,6,0,0"
+                   FontSize="15" VerticalAlignment="Top" />
+        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" VerticalAlignment="Top" />
+        <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="muted" FontSize="13" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Top" Margin="0,1,0,0" ToolTip.Tip="{Binding Status}" />
+        <ProgressBar Grid.Row="1" Grid.Column="2" Minimum="0" Maximum="1" Margin="0,6,0,0"
                      Value="{Binding Progress, TargetNullValue=0}"
                      IsVisible="{Binding ShowProgress}" />
       </Grid>
@@ -41,63 +36,119 @@
     </DataTemplate>
   </Window.DataTemplates>
 
-  <Grid RowDefinitions="*,Auto" Margin="40,32,40,20">
+  <!-- Laid out like the original launcher: banner under the frame's rim, panel on the right, PLAY below it -->
+  <Canvas>
+    <Image Source="/Assets/Frame/frame.png" Stretch="None" PointerPressed="OnFramePressed" />
+    <Image Name="Banner" Canvas.Left="20" Canvas.Top="73" Width="995" Height="635" Stretch="None"
+           PointerPressed="OnFramePressed" />
+    <Image Source="/Assets/Frame/frame-rim.png" Canvas.Left="18" Canvas.Top="71" Stretch="None" IsHitTestVisible="False" ZIndex="2" />
 
-    <!-- First start -->
-    <StackPanel IsVisible="{Binding IsSetup}" Spacing="6">
-      <TextBlock Text="Setting up Firefall" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,4" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,16"
-                 Text="Calldown points your Firefall install at a server on this PC and prepares the world. Building the world takes a few minutes the first time." />
-
-      <ItemsControl ItemsSource="{Binding Steps}" />
-      <ItemsControl ItemsSource="{Binding SetupParts}" />
-
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" Margin="0,12,0,0" />
-      <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" />
-
-      <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
-        <Button Content="Set up" Command="{Binding RunSetupCommand}" Classes="accent" Padding="24,8" />
-        <Button Content="Pick Firefall folder…" Command="{Binding ChangeFolderCommand}" Padding="16,8" />
-        <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" />
-      </StackPanel>
+    <StackPanel Orientation="Horizontal" Canvas.Left="910" Canvas.Top="100" Spacing="4" ZIndex="3">
+      <Button Name="MinimizeButton" Classes="art" Click="OnMinimize" ToolTip.Tip="Minimize" />
+      <Button Name="CloseButton" Classes="art" Click="OnClose" ToolTip.Tip="Close and stop the server" />
     </StackPanel>
 
-    <!-- Home -->
-    <Grid IsVisible="{Binding IsHome}" ColumnDefinitions="340,*" RowDefinitions="Auto,*">
-      <StackPanel Spacing="14">
-        <Button Classes="play" Width="300" Height="96" Content="{Binding PlayText}" Command="{Binding PlayCommand}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Width="300" HorizontalAlignment="Left">
-          <Run Text="Play logs you in as" />
-          <Run Text="{Binding AccountEmail}" Foreground="#D6DCE4" />
+    <!-- Darkens the banner behind the account line, below every control -->
+    <Rectangle IsVisible="{Binding IsHome}" Canvas.Left="20" Canvas.Top="520" Width="995" Height="188" IsHitTestVisible="False">
+      <Rectangle.Fill>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#00000000" />
+          <GradientStop Offset="1" Color="#C0000000" />
+        </LinearGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+
+    <!-- First start -->
+    <Border Classes="panel" IsVisible="{Binding IsSetup}" Canvas.Left="56" Canvas.Top="150" Width="928" Height="520" Padding="28,22">
+      <Grid RowDefinitions="*,Auto">
+        <StackPanel Spacing="6">
+          <TextBlock Text="SETTING UP FIREFALL" Classes="heading" Margin="0,0,0,4" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,16"
+                     Text="Calldown points your Firefall install at a server on this PC and prepares the world. Building the world takes a few minutes the first time." />
+
+          <StackPanel>
+            <ItemsControl ItemsSource="{Binding Steps}" />
+            <!-- Same columns as the steps above, the panel's template on the home page is narrower -->
+            <ItemsControl ItemsSource="{Binding SetupParts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="server:ServerPart">
+                  <Grid ColumnDefinitions="28,170,*" RowDefinitions="Auto,Auto" Margin="0,6">
+                    <TextBlock Text="{Binding State, Converter={x:Static views:StateConverters.Glyph}}"
+                               Foreground="{Binding State, Converter={x:Static views:StateConverters.Brush}}"
+                               FontSize="16" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="muted" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" ToolTip.Tip="{Binding Status}" />
+                    <ProgressBar Grid.Row="1" Grid.Column="2" Minimum="0" Maximum="1" Margin="0,6,0,0"
+                                 Value="{Binding Progress, TargetNullValue=0}"
+                                 IsVisible="{Binding ShowProgress}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" Margin="0,12,0,0" />
+          <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" />
+
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
+            <Button Content="SET UP" Command="{Binding RunSetupCommand}" />
+            <Button Content="PICK FIREFALL FOLDER…" Command="{Binding ChangeFolderCommand}" />
+            <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock Grid.Row="1" Classes="muted">
+          <Run Text="Calldown" />
+          <Run Text="{Binding Version}" />
+        </TextBlock>
+      </Grid>
+    </Border>
+
+    <!-- Home: the server where the original had its news -->
+    <Border Classes="panel" IsVisible="{Binding IsHome}" Canvas.Left="672" Canvas.Top="150" Width="322" Height="430" Padding="16,12">
+      <StackPanel Spacing="2">
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+          <TextBlock Text="SERVER" Classes="heading" VerticalAlignment="Center" />
+          <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                   Fill="{Binding ServerText, Converter={x:Static views:StateConverters.ServerBrush}}" />
+          <TextBlock Text="{Binding ServerText}" FontSize="15" VerticalAlignment="Center" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding RunningParts}" />
+        <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" Margin="0,10,0,0" />
+      </StackPanel>
+    </Border>
+
+    <Button Classes="play" IsVisible="{Binding IsHome}" Canvas.Left="716" Canvas.Top="596"
+            Content="{Binding PlayText}" Command="{Binding PlayCommand}" />
+
+    <!-- Home: the account and the rest where the original had its banner text -->
+    <StackPanel IsVisible="{Binding IsHome}" Canvas.Left="56" Canvas.Top="584" Width="580" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <TextBlock VerticalAlignment="Center" Foreground="#C4C3C3">
+          <Run Text="PLAY NOW! logs you in as" />
+          <Run Text="{Binding AccountEmail}" Foreground="#F5F5F5" />
         </TextBlock>
         <Button Content="Copy password" Command="{Binding CopyPasswordCommand}" Classes="link"
                 ToolTip.Tip="For logging in by hand, e.g. after logging out in the game" />
       </StackPanel>
-
-      <StackPanel Grid.Column="1" Spacing="4">
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-          <TextBlock Text="Server" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <TextBlock Text="●" FontSize="16" VerticalAlignment="Center"
-                     Foreground="{Binding ServerText, Converter={x:Static views:StateConverters.ServerBrush}}" />
-          <TextBlock Text="{Binding ServerText}" FontSize="16" VerticalAlignment="Center" />
-        </StackPanel>
-        <ItemsControl ItemsSource="{Binding RunningParts}" />
-        <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" Margin="0,8,0,0" />
-      </StackPanel>
-    </Grid>
-
-    <!-- Footer -->
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-      <TextBlock Classes="muted" VerticalAlignment="Center">
-        <Run Text="Calldown" />
-        <Run Text="{Binding Version}" />
-      </TextBlock>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsHome}">
-        <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" />
-        <Button Content="Restore client" Command="{Binding RestoreClientCommand}" Classes="link"
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Button Content="STOP SERVER" Command="{Binding StopCommand}" />
+        <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" VerticalAlignment="Center" />
+        <Button Content="Restore client" Command="{Binding RestoreClientCommand}" Classes="link" VerticalAlignment="Center"
                 ToolTip.Tip="Puts firefall.ini and FirefallClient.exe back the way they were before Calldown" />
-        <Button Content="Stop server" Command="{Binding StopCommand}" Padding="16,6" />
+        <TextBlock Classes="muted" VerticalAlignment="Center" Margin="12,0,0,0">
+          <Run Text="Calldown" />
+          <Run Text="{Binding Version}" />
+        </TextBlock>
       </StackPanel>
-    </Grid>
-  </Grid>
+    </StackPanel>
+
+    <!-- Shown while closing stops the server, which takes a few seconds. Above the content, below the rim -->
+    <Border Name="Stopping" IsVisible="False" ZIndex="1" Canvas.Left="20" Canvas.Top="73" Width="995" Height="635" Background="#D9000000">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+        <TextBlock Text="STOPPING THE SERVER" Classes="heading" HorizontalAlignment="Center" />
+        <ProgressBar IsIndeterminate="True" Width="367" />
+      </StackPanel>
+    </Border>
+  </Canvas>
 </Window>

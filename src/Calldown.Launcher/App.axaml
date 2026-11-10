@@ -1,34 +1,188 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:Calldown.Launcher.Views"
              x:Class="Calldown.Launcher.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <FontFamily x:Key="Ubuntu">avares://Calldown/Assets/Fonts#Ubuntu</FontFamily>
+    <FontFamily x:Key="AeroMatics">avares://Calldown/Assets/Fonts#Aero Matics</FontFamily>
+  </Application.Resources>
+
   <Application.Styles>
     <FluentTheme />
 
-    <Style Selector="Button.play">
-      <Setter Property="Background" Value="#D9822B" />
-      <Setter Property="Foreground" Value="White" />
-      <Setter Property="FontSize" Value="26" />
-      <Setter Property="FontWeight" Value="Bold" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="CornerRadius" Value="4" />
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="{StaticResource Ubuntu}" />
     </Style>
-    <Style Selector="Button.play:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#E8954A" />
-      <Setter Property="Foreground" Value="White" />
+
+    <!-- The original's banner title: Aero Matics in #FFB400 with a soft glow of the same color -->
+    <Style Selector="TextBlock.heading">
+      <Setter Property="FontFamily" Value="{StaticResource AeroMatics}" />
+      <Setter Property="FontSize" Value="25" />
+      <Setter Property="Foreground" Value="#FFB400" />
+      <Setter Property="Effect">
+        <DropShadowEffect OffsetX="0" OffsetY="0" BlurRadius="10" Color="#FFB400" Opacity="0.5" />
+      </Setter>
     </Style>
-    <Style Selector="Button.play:disabled /template/ ContentPresenter">
-      <Setter Property="Background" Value="#5A4A3A" />
-      <Setter Property="Foreground" Value="#C8BFB5" />
-    </Style>
-    <Style Selector="Button.link">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#9DB4D0" />
-      <Setter Property="Padding" Value="4,2" />
+    <!-- The original's news panel, dark and see-through over the banner -->
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="#D90B131A" />
+      <Setter Property="BorderBrush" Value="#555F5F5F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="2" />
     </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="#8A93A0" />
+      <Setter Property="Foreground" Value="#9AA2AA" />
+    </Style>
+
+    <!-- The original launcher's PLAY NOW! button, a drawn one with the text while starting or playing -->
+    <Style Selector="Button.play">
+      <Setter Property="Width" Value="233" />
+      <Setter Property="Height" Value="79" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <Image Name="Art" Source="/Assets/Frame/play.png" Stretch="None" />
+            <Border Name="Busy" IsVisible="False" Margin="7,5,7,9" CornerRadius="3"
+                    BorderBrush="#151515" BorderThickness="2">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Offset="0" Color="#4A4A4A" />
+                  <GradientStop Offset="1" Color="#2E2E2E" />
+                </LinearGradientBrush>
+              </Border.Background>
+              <ContentPresenter Content="{TemplateBinding Content}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                FontFamily="{StaticResource AeroMatics}" FontSize="30" Foreground="#E6E6E6" />
+            </Border>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- Bright at rest, the original's muted resting image looked disabled -->
+    <Style Selector="Button.play:pointerover /template/ Image#Art">
+      <Setter Property="Effect">
+        <DropShadowEffect OffsetX="0" OffsetY="0" BlurRadius="12" Color="#7CFF4A" Opacity="0.4" />
+      </Setter>
+    </Style>
+    <Style Selector="Button.play:pressed /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/play-pressed.png" />
+    </Style>
+    <Style Selector="Button.play:disabled /template/ Image#Art">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.play:disabled /template/ Border#Busy">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+
+    <!-- Close and minimize, the original art in its three states -->
+    <Style Selector="Button.art">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Image Name="Art" Stretch="None" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button#CloseButton /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/close.png" />
+    </Style>
+    <Style Selector="Button#CloseButton:pointerover /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/close-hover.png" />
+    </Style>
+    <Style Selector="Button#CloseButton:pressed /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/close-pressed.png" />
+    </Style>
+    <Style Selector="Button#MinimizeButton /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/minimize.png" />
+    </Style>
+    <Style Selector="Button#MinimizeButton:pointerover /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/minimize-hover.png" />
+    </Style>
+    <Style Selector="Button#MinimizeButton:pressed /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/minimize-pressed.png" />
+    </Style>
+
+    <!-- Every other button, drawn after the original's blue tabs -->
+    <Style Selector="Button">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#D8E8F2" />
+      <Setter Property="BorderBrush" Value="#0A141B" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="18,9" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#1F3A4D" />
+          <GradientStop Offset="1" Color="#10222F" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#0A141B" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#4F8DB5" />
+          <GradientStop Offset="1" Color="#2B6489" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#173246" />
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#263038" />
+      <Setter Property="Foreground" Value="#6E7880" />
+    </Style>
+
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="#8FC3E6" />
+      <Setter Property="Padding" Value="4,2" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#C4E2F5" />
+    </Style>
+
+    <!-- The original's segmented bar: the glowing fill cut off at the value, pulsing while there is none -->
+    <Style Selector="ProgressBar">
+      <Setter Property="Height" Value="18" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <views:SlicedImage Source="/Assets/Frame/progress-empty.png" Left="10" Right="11" Tile="5" />
+            <Border Name="PART_Indicator" HorizontalAlignment="Left" ClipToBounds="True">
+              <views:SlicedImage Source="/Assets/Frame/progress-fill.png" Left="10" Right="11" Tile="5"
+                                 HorizontalAlignment="Left"
+                                 Width="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}" />
+            </Border>
+            <views:SlicedImage Name="Pulse" Source="/Assets/Frame/progress-fill.png" Left="10" Right="11" Tile="5"
+                               IsVisible="False" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ProgressBar:indeterminate /template/ Border#PART_Indicator">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ProgressBar:indeterminate /template/ views|SlicedImage#Pulse">
+      <Setter Property="IsVisible" Value="True" />
+      <Style.Animations>
+        <Animation Duration="0:0:1.2" IterationCount="Infinite" PlaybackDirection="Alternate">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="0.25" />
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1" />
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
     </Style>
   </Application.Styles>
 </Application>
