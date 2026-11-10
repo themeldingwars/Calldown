@@ -127,6 +127,18 @@ By default everything is handed out as `localhost`, so only the PC running the s
 
 Keep in mind, that anyone who reaches RIN can sign up from the client and play. Don't use `public-host` on a network you don't trust.
 
+## The Player Package
+
+`./build/package.ps1 -Zip` builds `artifacts/package/Calldown`, a folder players unzip and start `Calldown.exe` from. No Docker, no SDK, no Aspire.
+
+The package is for people who just want to play: the launcher (`src/Calldown.Launcher`), every server app published for .NET 10 on one bundled runtime in `runtime\`, which each exe finds relative to itself, a portable PostgreSQL and RIN's SQL scripts. The launcher runs the same chain as the AppHost, as plain processes in a job object, so they die with it:
+
+- PostgreSQL from `postgres\bin`, its data in `%LocalAppData%\Calldown\db`, only reachable on `127.0.0.1` at a free port, with a password kept through DPAPI
+- `db-setup`, the collision cache, both RIN services, the game server and the Matrix server, each with its output in `%LocalAppData%\Calldown\logs`
+- RIN with a self-signed certificate for `localhost`, the client doesn't check it
+
+The first start finds the client, configures it like "Configure client" does, sets up the database and builds the collision cache. After that, Play starts the server and the game, and players create their account on the game's login screen. `Calldown.exe --headless` runs the server without the window until Ctrl+C.
+
 ## Ports
 
 | Port          |                                                                                                                                         |

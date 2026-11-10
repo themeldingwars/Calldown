@@ -1,0 +1,7 @@
+<Project>
+  <!-- package.ps1 imports this through -p:BeforeTargetFrameworkInferenceTargets. A global TargetFramework doesn't
+       reach restore or project references, this raises every single-target net8.0 and net9.0 project instead. -->
+  <PropertyGroup Condition="'$(TargetFrameworks)' == '' And ('$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0')">
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+</Project>
