@@ -1,0 +1,324 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Reflection;
+using Calldown.Core.Firefall;
+using Calldown.Launcher.Server;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+
+namespace Calldown.Launcher.ViewModels;
+
+public enum Page
+{
+    Setup,
+    Home,
+}
+
+public sealed partial class SetupStep(string name) : ObservableObject
+{
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    private PartState _state = PartState.Waiting;
+
+    [ObservableProperty]
+    private string _detail = "";
+
+    public void Set(PartState state, string detail)
+    {
+        State = state;
+        Detail = detail;
+    }
+}
+
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly LauncherSettings _settings = LauncherSettings.Load();
+    private Process? _game;
+
+    public MainViewModel()
+    {
+        Supervisor = new Supervisor(_settings);
+        Install = _settings.FirefallPath is { } path ? new FirefallInstall(path) : null;
+        Page = _settings.SetupDone && Install is { IsValid: true } ? Page.Home : Page.Setup;
+
+        FindStep = new SetupStep("Firefall found");
+        ConfigureStep = new SetupStep("Client configured");
+        Steps = [FindStep, ConfigureStep];
+
+        foreach (var part in Supervisor.Parts)
+        {
+            part.PropertyChanged += (_, _) => OnServerChanged();
+        }
+
+        if (GameClient.FindRunning() is { } running)
+        {
+            Track(running);
+        }
+    }
+
+    public Supervisor Supervisor { get; }
+
+    public SetupStep FindStep { get; }
+    public SetupStep ConfigureStep { get; }
+    public ObservableCollection<SetupStep> Steps { get; }
+
+    public IReadOnlyList<ServerPart> SetupParts => [Supervisor.Database, Supervisor.DbSetup, Supervisor.Collision];
+    public IReadOnlyList<ServerPart> RunningParts =>
+        [Supervisor.Database, Supervisor.Collision, Supervisor.RinWebApi, Supervisor.GameServer, Supervisor.Matrix];
+
+    public string Version { get; } =
+        typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? "dev";
+
+    // Set by the window, opens a folder picker
+    public Func<Task<string?>>? PickFolder { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsHome))]
+    private Page _page;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(StopCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand))]
+    [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText))]
+    private bool _busy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayText))]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
+    private bool _playing;
+
+    [ObservableProperty]
+    private string _message = "";
+
+    [ObservableProperty]
+    private bool _setupFailed;
+
+    public FirefallInstall? Install { get; private set; }
+
+    public bool IsSetup => Page == Page.Setup;
+    public bool IsHome => Page == Page.Home;
+
+    public string PlayText => Playing ? "PLAYING…" : Busy ? "STARTING…" : "PLAY";
+
+    public string ServerText =>
+        Busy ? "starting"
+        : Supervisor.IsRunning && Supervisor.Matrix.State == PartState.Ready ? "running"
+        : Supervisor.Parts.Any(p => p.State == PartState.Failed) ? "failed"
+        : "stopped";
+
+    [RelayCommand(CanExecute = nameof(CanRunSetup))]
+    private async Task RunSetupAsync()
+    {
+        Busy = true;
+        SetupFailed = false;
+        Message = "";
+        try
+        {
+            if (!await FindInstallAsync())
+            {
+                SetupFailed = true;
+                return;
+            }
+
+            var configured = ClientSetup.Configure(Install!, _settings.OperatorHost, FileLogger.Instance);
+            ConfigureStep.Set(configured.Success ? PartState.Ready : PartState.Failed, configured.Message);
+            if (!configured.Success)
+            {
+                SetupFailed = true;
+                return;
+            }
+
+            var ready = await Supervisor.StartAsync(Install!, worldOnly: true, CancellationToken.None);
+            await Supervisor.StopAsync();
+            if (!ready)
+            {
+                SetupFailed = true;
+                Message = "Setup didn't finish, the logs folder has the details.";
+                return;
+            }
+
+            _settings.SetupDone = true;
+            _settings.Save();
+            Page = Page.Home;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private bool CanRunSetup() => !Busy;
+
+    [RelayCommand]
+    private async Task ChangeFolderAsync()
+    {
+        if (PickFolder is null || await PickFolder() is not { } folder)
+        {
+            return;
+        }
+
+        var install = new FirefallInstall(folder);
+        if (!install.IsValid)
+        {
+            FindStep.Set(PartState.Failed, $"{folder} has no system\\db\\clientdb.sd2, pick the folder that contains system\\ and firefall.ini");
+            return;
+        }
+
+        UseInstall(install);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanPlay))]
+    private async Task PlayAsync()
+    {
+        Message = "";
+        if (Install is not { IsValid: true } install)
+        {
+            Page = Page.Setup;
+            return;
+        }
+
+        if (!Supervisor.IsRunning || Supervisor.Parts.Any(p => p.State == PartState.Failed))
+        {
+            Busy = true;
+            try
+            {
+                // Whatever is left of a start that failed would hold the ports
+                if (Supervisor.IsRunning)
+                {
+                    await Supervisor.StopAsync();
+                }
+
+                if (!ClientSetup.IsConfigured(install, _settings.OperatorHost))
+                {
+                    var configured = ClientSetup.Configure(install, _settings.OperatorHost, FileLogger.Instance);
+                    if (!configured.Success)
+                    {
+                        Message = configured.Message;
+                        return;
+                    }
+                }
+
+                if (!await Supervisor.StartAsync(install, worldOnly: false, CancellationToken.None))
+                {
+                    Message = "The server didn't come up, the logs folder has the details.";
+                    return;
+                }
+            }
+            finally
+            {
+                Busy = false;
+                OnPropertyChanged(nameof(ServerText));
+            }
+        }
+
+        try
+        {
+            Track(GameClient.Start(install));
+        }
+        catch (Exception e)
+        {
+            Message = $"Firefall didn't start: {e.Message}";
+        }
+    }
+
+    private bool CanPlay() => !Busy && !Playing;
+
+    [RelayCommand(CanExecute = nameof(CanStop))]
+    private async Task StopAsync()
+    {
+        Busy = true;
+        try
+        {
+            await Supervisor.StopAsync();
+        }
+        finally
+        {
+            Busy = false;
+            OnPropertyChanged(nameof(ServerText));
+        }
+    }
+
+    private bool CanStop() => !Busy;
+
+    [RelayCommand]
+    private static void OpenLogs()
+    {
+        Directory.CreateDirectory(Paths.LogsDir);
+        Process.Start(new ProcessStartInfo(Paths.LogsDir) { UseShellExecute = true });
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestoreClient))]
+    private void RestoreClient()
+    {
+        if (Install is null)
+        {
+            return;
+        }
+
+        var result = ClientSetup.Restore(Install, FileLogger.Instance);
+        Message = result.Message;
+    }
+
+    private bool CanRestoreClient() => !Busy && !Playing;
+
+    public async Task ShutdownAsync()
+    {
+        if (Supervisor.IsRunning || Supervisor.Database.State is PartState.Ready or PartState.Starting)
+        {
+            await Supervisor.StopAsync();
+        }
+    }
+
+    private async Task<bool> FindInstallAsync()
+    {
+        if (Install is { IsValid: true })
+        {
+            UseInstall(Install);
+            return true;
+        }
+
+        FindStep.Set(PartState.Starting, "Looking for Firefall");
+        if (await Task.Run(FirefallInstall.Find) is { } found)
+        {
+            UseInstall(new FirefallInstall(found));
+            return true;
+        }
+
+        FindStep.Set(PartState.Failed, "Not found, pick the Firefall folder, the one that contains system\\ and firefall.ini");
+        return false;
+    }
+
+    private void UseInstall(FirefallInstall install)
+    {
+        Install = install;
+        _settings.FirefallPath = install.Root;
+        _settings.Save();
+        FindStep.Set(PartState.Ready, install.Root);
+        FileLogger.Instance.LogInformation("Using the Firefall install in {Root}", install.Root);
+    }
+
+    private void OnServerChanged() => Ui.Run(() => OnPropertyChanged(nameof(ServerText)));
+
+    private void Track(Process game)
+    {
+        try
+        {
+            game.EnableRaisingEvents = true;
+            game.Exited += (_, _) => Ui.Run(OnGameExited);
+            _game = game;
+            Playing = !game.HasExited;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // A client started elevated can't be watched, Play stays available
+        }
+    }
+
+    private void OnGameExited()
+    {
+        Playing = false;
+        _game = null;
+    }
+}
