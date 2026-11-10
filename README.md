@@ -137,7 +137,7 @@ The package is for people who just want to play: the launcher (`src/Calldown.Lau
 - `db-setup`, the collision cache, both RIN services, the game server and the Matrix server, each with its output in `%LocalAppData%\Calldown\logs`
 - RIN with its own certificate for `localhost`, which the first start adds to the user's trusted root certificates. The client's login goes through WinHTTP, which rejects an issuer Windows doesn't trust
 
-The first start finds the client, configures it like "Configure client" does, sets up the database and builds the collision cache. After that, Play starts the server and the game, and players create their account on the game's login screen. `Calldown.exe --headless` runs the server without the window until Ctrl+C.
+The first start finds the client, configures it like "Configure client" does, sets up the database and builds the collision cache. After that, Play starts the server and the game. The first Play creates an account through RIN's sign-up endpoint, and every Play opens the login screen with its email and password filled in, through the client's remembered `LoginName` in the registry and its `--autofillpassword` argument. `Calldown.exe --headless` runs the server without the window until Ctrl+C.
 
 ## Ports
 

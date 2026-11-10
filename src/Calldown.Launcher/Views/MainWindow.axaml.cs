@@ -20,6 +20,13 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainViewModel vm)
         {
             vm.PickFolder = PickFolderAsync;
+            vm.CopyText = async text =>
+            {
+                if (Clipboard is { } clipboard)
+                {
+                    await clipboard.SetTextAsync(text);
+                }
+            };
         }
     }
 

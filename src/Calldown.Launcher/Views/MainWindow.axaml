@@ -66,8 +66,12 @@
     <Grid IsVisible="{Binding IsHome}" ColumnDefinitions="340,*" RowDefinitions="Auto,*">
       <StackPanel Spacing="14">
         <Button Classes="play" Width="300" Height="96" Content="{Binding PlayText}" Command="{Binding PlayCommand}" />
-        <TextBlock Classes="muted" TextWrapping="Wrap" Width="300" HorizontalAlignment="Left"
-                   Text="First time? Create your account on the game's login screen." />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Width="300" HorizontalAlignment="Left">
+          <Run Text="Play logs you in as" />
+          <Run Text="{Binding AccountEmail}" Foreground="#D6DCE4" />
+        </TextBlock>
+        <Button Content="Copy password" Command="{Binding CopyPasswordCommand}" Classes="link"
+                ToolTip.Tip="For logging in by hand, e.g. after logging out in the game" />
       </StackPanel>
 
       <StackPanel Grid.Column="1" Spacing="4">

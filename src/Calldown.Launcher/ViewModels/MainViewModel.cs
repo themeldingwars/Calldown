@@ -75,6 +75,11 @@ public sealed partial class MainViewModel : ObservableObject
     // Set by the window, opens a folder picker
     public Func<Task<string?>>? PickFolder { get; set; }
 
+    // Set by the window, puts text on the clipboard
+    public Func<string, Task>? CopyText { get; set; }
+
+    public string AccountEmail => RinAccount.Email(_settings);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsHome))]
     private Page _page;
@@ -213,9 +218,23 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
 
+        string? email = null;
+        string? password = null;
+        if (await RinAccount.EnsureAsync(_settings, CancellationToken.None) is { } accountError)
+        {
+            // The game still starts, the player can sign up on its login screen
+            Message = accountError;
+            FileLogger.Instance.LogWarning("{Error}", accountError);
+        }
+        else
+        {
+            email = RinAccount.Email(_settings);
+            password = RinAccount.Password(_settings);
+        }
+
         try
         {
-            Track(GameClient.Start(install));
+            Track(GameClient.Start(install, email, password));
         }
         catch (Exception e)
         {
@@ -247,6 +266,16 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Directory.CreateDirectory(Paths.LogsDir);
         Process.Start(new ProcessStartInfo(Paths.LogsDir) { UseShellExecute = true });
+    }
+
+    [RelayCommand]
+    private async Task CopyPasswordAsync()
+    {
+        if (CopyText is not null)
+        {
+            await CopyText(RinAccount.Password(_settings));
+            Message = "Copied the password";
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanRestoreClient))]

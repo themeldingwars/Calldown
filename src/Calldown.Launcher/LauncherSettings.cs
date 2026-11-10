@@ -30,9 +30,13 @@ public sealed class LauncherSettings
     public string Collision { get; set; } = "zone+assets";
     public PortSettings Ports { get; set; } = new();
 
-    // DPAPI for the current user, so the file alone doesn't give the database away
+    // The account the launcher made, the client logs in with it on Play
+    public string? AccountEmail { get; set; }
+
+    // DPAPI for the current user, so the file alone doesn't give the database or the account away
     public string? PostgresPassword { get; set; }
     public string? CertificatePassword { get; set; }
+    public string? AccountPassword { get; set; }
 
     [JsonIgnore]
     public string OperatorHost => $"https://localhost:{Ports.WebApi}";
