@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -10,18 +10,25 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.0" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="17.0.0" />
     <PackageReference Include="FauFau" Version="2.0.10" />
   </ItemGroup>
 
+  <!-- Only so the AppHost builds them, AddDotnetProject starts them by path -->
   <ItemGroup>
-    <ProjectReference Include="..\Calldown.DbSetup\Calldown.DbSetup.csproj" />
-    <ProjectReference Include="$(RinRoot)RIN.InternalAPI\RIN.InternalAPI.csproj" />
-    <ProjectReference Include="$(RinRoot)RIN.WebAPI\RIN.WebAPI.csproj" />
-    <ProjectReference Include="$(PinRoot)UdpHosts\GameServer\GameServer.csproj" />
-    <ProjectReference Include="$(PinRoot)UdpHosts\MatrixServer\MatrixServer.csproj" />
-    <ProjectReference Include="$(PinRoot)Tools\CollisionGenerator\CollisionGenerator.csproj" />
-    <ProjectReference Include="$(DropPodRoot)src\DropPod\DropPod.csproj" Condition="'$(HasDropPod)' == 'true'" />
+    <ProjectReference Include="..\Calldown.DbSetup\Calldown.DbSetup.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(RinRoot)RIN.InternalAPI\RIN.InternalAPI.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(RinRoot)RIN.WebAPI\RIN.WebAPI.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(PinRoot)UdpHosts\GameServer\GameServer.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(PinRoot)UdpHosts\MatrixServer\MatrixServer.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(PinRoot)Tools\CollisionGenerator\CollisionGenerator.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="$(DropPodRoot)src\DropPod\DropPod.csproj" Condition="'$(HasDropPod)' == 'true'" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Aspire.Hosting.Dotnet" />
   </ItemGroup>
 
   <ItemGroup>

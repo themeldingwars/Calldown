@@ -129,8 +129,8 @@ internal static class FirefallClient
             );
     }
 
-    public static IResourceBuilder<ProjectResource> WithCreateAccountCommand(
-        this IResourceBuilder<ProjectResource> rinWebApi
+    public static IResourceBuilder<DotnetProjectResource> WithCreateAccountCommand(
+        this IResourceBuilder<DotnetProjectResource> rinWebApi
     )
     {
         var endpoint = rinWebApi.GetEndpoint("https");

@@ -10,8 +10,8 @@ internal static class DropPodCommands
 {
     private static readonly string[] Behaviors = ["idle", "wander", "chat", "churn", "hop"];
 
-    public static IResourceBuilder<ProjectResource> WithDropPodCommands(
-        this IResourceBuilder<ProjectResource> dropPod,
+    public static IResourceBuilder<DotnetProjectResource> WithDropPodCommands(
+        this IResourceBuilder<DotnetProjectResource> dropPod,
         string dropPodRoot,
         string operatorHost
     )

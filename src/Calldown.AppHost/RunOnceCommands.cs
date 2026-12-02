@@ -4,8 +4,8 @@ namespace Calldown.AppHost;
 
 internal static class RunOnceCommands
 {
-    public static IResourceBuilder<ProjectResource> WithDbSetupCommands(
-        this IResourceBuilder<ProjectResource> dbSetup
+    public static IResourceBuilder<DotnetProjectResource> WithDbSetupCommands(
+        this IResourceBuilder<DotnetProjectResource> dbSetup
     )
     {
         var nextRun = dbSetup.WithNextRunArgs();
@@ -40,8 +40,8 @@ internal static class RunOnceCommands
         return dbSetup;
     }
 
-    public static IResourceBuilder<ProjectResource> WithCollisionCommands(
-        this IResourceBuilder<ProjectResource> collisionCache
+    public static IResourceBuilder<DotnetProjectResource> WithCollisionCommands(
+        this IResourceBuilder<DotnetProjectResource> collisionCache
     )
     {
         var nextRun = collisionCache.WithNextRunArgs();
@@ -63,7 +63,7 @@ internal static class RunOnceCommands
     }
 
     public static NextRun WithNextRunArgs(
-        this IResourceBuilder<ProjectResource> resource,
+        this IResourceBuilder<DotnetProjectResource> resource,
         params string[] defaults
     )
     {

@@ -36,8 +36,8 @@ internal sealed class Http2ToCleartextHealthCheck(EndpointReference endpoint, st
 
 internal static class Http2ToCleartextHealthCheckExtensions
 {
-    public static IResourceBuilder<ProjectResource> WithHttp2ToCleartextHealthCheck(
-        this IResourceBuilder<ProjectResource> resource,
+    public static IResourceBuilder<DotnetProjectResource> WithHttp2ToCleartextHealthCheck(
+        this IResourceBuilder<DotnetProjectResource> resource,
         string endpointName,
         string path
     )

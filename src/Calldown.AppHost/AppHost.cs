@@ -68,7 +68,7 @@ var postgres = builder
 var tmw = postgres.AddDatabase("tmw", "TMW");
 
 var dbSetup = builder
-    .AddProject<Projects.Calldown_DbSetup>("db-setup")
+    .AddDotnetProject("db-setup", "../Calldown.DbSetup/Calldown.DbSetup.csproj")
     .WithReference(tmw)
     .WaitFor(tmw)
     .WithEnvironment("Calldown__RinSqlPath", Path.Combine(paths.RinRoot, "sql"))
@@ -86,14 +86,14 @@ var sdbDb = ReferenceExpression.Create(
 );
 
 var rinInternal = builder
-    .AddProject<Projects.RIN_InternalAPI>("rin-internal")
+    .AddDotnetProject("rin-internal", Path.Combine(paths.RinRoot, "RIN.InternalAPI", "RIN.InternalAPI.csproj"))
     .WithEnvironment("DBConnConfig__DBConnStr", webApiDb)
     .WithEnvironment("DBConnConfig__SDBConnStr", sdbDb)
     .WithHttp2ToCleartextHealthCheck("http", "/health")
     .WaitForCompletion(dbSetup);
 
 var rinWebApi = builder
-    .AddProject<Projects.RIN_WebAPI>("rin-webapi")
+    .AddDotnetProject("rin-webapi", Path.Combine(paths.RinRoot, "RIN.WebAPI", "RIN.WebAPI.csproj"))
     .WithEnvironment("DBConnConfig__DBConnStr", webApiDb)
     .WithEnvironment("DBConnConfig__SDBConnStr", sdbDb)
     .WithEnvironment("DevServer__EnableLocalDev", "true")
@@ -138,7 +138,7 @@ else
 }
 
 var gameServer = builder
-    .AddProject<Projects.GameServer>("pin-gameserver")
+    .AddDotnetProject("pin-gameserver", Path.Combine(paths.PinRoot, "UdpHosts", "GameServer", "GameServer.csproj"))
     .WithEndpoint(
         targetPort: GameServerPort,
         port: GameServerPort,
@@ -187,7 +187,7 @@ if (collision.Enabled)
     );
 
     var collisionCache = builder
-        .AddProject<Projects.CollisionGenerator>("collision-cache")
+        .AddDotnetProject("collision-cache", Path.Combine(paths.PinRoot, "Tools", "CollisionGenerator", "CollisionGenerator.csproj"))
         .WithArgs(ctx =>
         {
             ctx.Args.Add("--cache-path");
@@ -211,7 +211,7 @@ if (collision.Enabled)
 }
 
 var matrix = builder
-    .AddProject<Projects.MatrixServer>("pin-matrix")
+    .AddDotnetProject("pin-matrix", Path.Combine(paths.PinRoot, "UdpHosts", "MatrixServer", "MatrixServer.csproj"))
     .WithEndpoint(
         targetPort: MatrixPort,
         port: MatrixPort,
@@ -244,7 +244,7 @@ if (install is { IsValid: true })
 #if HAS_DROPPOD
 // Only there with a DropPod checkout next to Calldown, see Directory.Build.props
 builder
-    .AddProject<Projects.DropPod>("droppod")
+    .AddDotnetProject("droppod", Path.Combine(paths.DropPodRoot, "src", "DropPod", "DropPod.csproj"))
     .WithDropPodCommands(paths.DropPodRoot, operatorHost)
     .WaitFor(rinWebApi)
     .WaitFor(matrix);
