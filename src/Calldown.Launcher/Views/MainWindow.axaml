@@ -132,7 +132,7 @@
                 ToolTip.Tip="For logging in by hand, e.g. after logging out in the game" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <Button Content="STOP SERVER" Command="{Binding StopCommand}" />
+        <Button Content="{Binding ServerButtonText}" Command="{Binding ServerCommand}" />
         <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" VerticalAlignment="Center" />
         <Button Content="Restore client" Command="{Binding RestoreClientCommand}" Classes="link" VerticalAlignment="Center"
                 ToolTip.Tip="Puts firefall.ini and FirefallClient.exe back the way they were before Calldown" />

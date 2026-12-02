@@ -85,8 +85,8 @@ public sealed partial class MainViewModel : ObservableObject
     private Page _page;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(StopCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand))]
-    [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText))]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(ServerCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand))]
+    [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText), nameof(ServerButtonText))]
     private bool _busy;
 
     [ObservableProperty]
@@ -112,6 +112,8 @@ public sealed partial class MainViewModel : ObservableObject
         : Supervisor.IsRunning && Supervisor.Matrix.State == PartState.Ready ? "running"
         : Supervisor.Parts.Any(p => p.State == PartState.Failed) ? "failed"
         : "stopped";
+
+    public string ServerButtonText => Supervisor.IsRunning ? "STOP SERVER" : "START SERVER";
 
     [RelayCommand(CanExecute = nameof(CanRunSetup))]
     private async Task RunSetupAsync()
@@ -184,38 +186,10 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (!Supervisor.IsRunning || Supervisor.Parts.Any(p => p.State == PartState.Failed))
+        if ((!Supervisor.IsRunning || Supervisor.Parts.Any(p => p.State == PartState.Failed))
+            && !await StartServerAsync(install))
         {
-            Busy = true;
-            try
-            {
-                // Whatever is left of a start that failed would hold the ports
-                if (Supervisor.IsRunning)
-                {
-                    await Supervisor.StopAsync();
-                }
-
-                if (!ClientSetup.IsConfigured(install, _settings.OperatorHost))
-                {
-                    var configured = ClientSetup.Configure(install, _settings.OperatorHost, FileLogger.Instance);
-                    if (!configured.Success)
-                    {
-                        Message = configured.Message;
-                        return;
-                    }
-                }
-
-                if (!await Supervisor.StartAsync(install, worldOnly: false, CancellationToken.None))
-                {
-                    Message = "The server didn't come up, the logs folder has the details.";
-                    return;
-                }
-            }
-            finally
-            {
-                Busy = false;
-                OnPropertyChanged(nameof(ServerText));
-            }
+            return;
         }
 
         string? email = null;
@@ -244,9 +218,63 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanPlay() => !Busy && !Playing;
 
-    [RelayCommand(CanExecute = nameof(CanStop))]
-    private async Task StopAsync()
+    private async Task<bool> StartServerAsync(FirefallInstall install)
     {
+        Busy = true;
+        try
+        {
+            // Whatever is left of a start that failed would hold the ports
+            if (Supervisor.IsRunning)
+            {
+                await Supervisor.StopAsync();
+            }
+
+            if (!ClientSetup.IsConfigured(install, _settings.OperatorHost))
+            {
+                var configured = ClientSetup.Configure(install, _settings.OperatorHost, FileLogger.Instance);
+                if (!configured.Success)
+                {
+                    Message = configured.Message;
+                    return false;
+                }
+            }
+
+            if (!await Supervisor.StartAsync(install, worldOnly: false, CancellationToken.None))
+            {
+                Message = "The server didn't come up, the logs folder has the details.";
+                return false;
+            }
+
+            return true;
+        }
+        finally
+        {
+            Busy = false;
+            OnServerChanged();
+        }
+    }
+
+    /// <summary>
+    /// Stops the server when it runs, even half-started after a failure, otherwise starts it without the game.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangeServer))]
+    private async Task ServerAsync()
+    {
+        Message = "";
+        if (!Supervisor.IsRunning)
+        {
+            if (Install is { IsValid: true } install)
+            {
+                await StartServerAsync(install);
+            }
+            else
+            {
+                Page = Page.Setup;
+            }
+
+            return;
+        }
+
         Busy = true;
         try
         {
@@ -255,11 +283,11 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             Busy = false;
-            OnPropertyChanged(nameof(ServerText));
+            OnServerChanged();
         }
     }
 
-    private bool CanStop() => !Busy;
+    private bool CanChangeServer() => !Busy;
 
     [RelayCommand]
     private static void OpenLogs()
@@ -329,7 +357,12 @@ public sealed partial class MainViewModel : ObservableObject
         FileLogger.Instance.LogInformation("Using the Firefall install in {Root}", install.Root);
     }
 
-    private void OnServerChanged() => Ui.Run(() => OnPropertyChanged(nameof(ServerText)));
+    private void OnServerChanged() =>
+        Ui.Run(() =>
+        {
+            OnPropertyChanged(nameof(ServerText));
+            OnPropertyChanged(nameof(ServerButtonText));
+        });
 
     private void Track(Process game)
     {
