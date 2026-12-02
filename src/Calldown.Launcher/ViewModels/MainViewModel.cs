@@ -56,6 +56,8 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Track(running);
         }
+
+        Releases = Changelog.Load();
     }
 
     public Supervisor Supervisor { get; }
@@ -80,6 +82,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string AccountEmail => RinAccount.Email(_settings);
 
+    public IReadOnlyList<ChangelogRelease> Releases { get; }
+
+    public bool HasNews =>
+        Releases.Count > 0 && Changelog.Hash != _settings.ChangelogShownHash && IsNewer(Version, _settings.ChangelogShownVersion);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsHome))]
     private Page _page;
@@ -96,6 +103,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _message = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowServer))]
+    private bool _showNews;
+
+    public bool ShowServer => !ShowNews;
 
     [ObservableProperty]
     private bool _setupFailed;
@@ -218,9 +231,31 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanPlay() => !Busy && !Playing;
 
+    [RelayCommand]
+    private void ShowTab(string tab) => ShowNews = tab == "news";
+
+    partial void OnShowNewsChanged(bool value)
+    {
+        if (value && HasNews)
+        {
+            _settings.ChangelogShownVersion = Version;
+            _settings.ChangelogShownHash = Changelog.Hash;
+            _settings.Save();
+            OnPropertyChanged(nameof(HasNews));
+        }
+    }
+
+    // Going back to an older build shows no dot, neither does a build without a number
+    private static bool IsNewer(string version, string? shown) =>
+        shown is null
+        || (System.Version.TryParse(version.Split('-')[0], out var current)
+            && System.Version.TryParse(shown.Split('-')[0], out var before)
+            && current > before);
+
     private async Task<bool> StartServerAsync(FirefallInstall install)
     {
         Busy = true;
+        ShowNews = false;
         try
         {
             // Whatever is left of a start that failed would hold the ports

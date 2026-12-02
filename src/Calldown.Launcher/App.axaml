@@ -137,6 +137,46 @@
       <Setter Property="Foreground" Value="#6E7880" />
     </Style>
 
+    <!-- The original's COMMUNITY / PATCH NOTES tabs above its news -->
+    <Style Selector="Button.tab">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0,9" />
+      <Setter Property="Foreground" Value="#AFC3D0" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#142430" />
+          <GradientStop Offset="1" Color="#0B151C" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+    <Style Selector="Button.tab.on">
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Background">
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+          <GradientStop Offset="0" Color="#4F8DB5" />
+          <GradientStop Offset="1" Color="#2B6489" />
+        </LinearGradientBrush>
+      </Setter>
+    </Style>
+
+    <!-- The original's news: cyan italic titles, Aero Matics for the sections -->
+    <Style Selector="TextBlock.release">
+      <Setter Property="Foreground" Value="#5CC8F0" />
+      <Setter Property="FontStyle" Value="Italic" />
+      <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontFamily" Value="{StaticResource AeroMatics}" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="#FFB400" />
+    </Style>
+    <Style Selector="TextBlock.news">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="#C4C3C3" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <Style Selector="Button.link">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />

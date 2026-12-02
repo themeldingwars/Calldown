@@ -3,6 +3,7 @@
         xmlns:vm="using:Calldown.Launcher.ViewModels"
         xmlns:server="using:Calldown.Launcher.Server"
         xmlns:views="using:Calldown.Launcher.Views"
+        xmlns:local="using:Calldown.Launcher"
         x:Class="Calldown.Launcher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Calldown"
@@ -32,6 +33,21 @@
                    FontSize="16" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Text="{Binding Detail}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="local:ChangelogSection">
+      <StackPanel Spacing="3" Margin="0,8,0,0">
+        <TextBlock Classes="section" Text="{Binding Name, Converter={x:Static views:StateConverters.Upper}}" />
+        <ItemsControl ItemsSource="{Binding Items}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="local:ChangelogItem">
+      <Grid ColumnDefinitions="12,*,Auto" Margin="0,1">
+        <TextBlock Classes="news" Text="•" />
+        <TextBlock Grid.Column="1" Classes="news" Text="{Binding Text}" />
+        <Button Grid.Column="2" Classes="link" IsVisible="{Binding Reference, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Content="{Binding Reference}" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Url}"
+                FontSize="12" Padding="6,0,0,0" VerticalAlignment="Top" />
       </Grid>
     </DataTemplate>
   </Window.DataTemplates>
@@ -104,9 +120,21 @@
       </Grid>
     </Border>
 
-    <!-- Home: the server where the original had its news -->
-    <Border Classes="panel" IsVisible="{Binding IsHome}" Canvas.Left="672" Canvas.Top="150" Width="322" Height="430" Padding="16,12">
-      <StackPanel Spacing="2">
+    <!-- Home: the server and the changelog where the original had its news, under the same kind of tabs -->
+    <Grid IsVisible="{Binding IsHome}" Canvas.Left="672" Canvas.Top="150" Width="322" ColumnDefinitions="*,*">
+      <Button Classes="tab" Classes.on="{Binding ShowServer}" Content="SERVER"
+              Command="{Binding ShowTabCommand}" CommandParameter="server" />
+      <Panel Grid.Column="1" Margin="2,0,0,0">
+        <Button Classes="tab" Classes.on="{Binding ShowNews}" Content="WHAT'S NEW"
+                Command="{Binding ShowTabCommand}" CommandParameter="news" />
+        <Ellipse IsVisible="{Binding HasNews}" Width="8" Height="8" Fill="#FFB400" IsHitTestVisible="False"
+                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,8,0" />
+      </Panel>
+    </Grid>
+
+    <Border Classes="panel" IsVisible="{Binding IsHome}" Canvas.Left="672" Canvas.Top="186" Width="322" Height="394" Padding="16,12">
+      <Panel>
+      <StackPanel Spacing="2" IsVisible="{Binding ShowServer}">
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
           <TextBlock Text="SERVER" Classes="heading" VerticalAlignment="Center" />
           <Ellipse Width="10" Height="10" VerticalAlignment="Center"
@@ -116,6 +144,45 @@
         <ItemsControl ItemsSource="{Binding RunningParts}" />
         <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" Margin="0,10,0,0" />
       </StackPanel>
+
+      <ScrollViewer IsVisible="{Binding ShowNews}" Margin="0,-4,-12,0">
+        <StackPanel Margin="0,0,14,0">
+          <TextBlock IsVisible="{Binding !Releases.Count}" Classes="muted" TextWrapping="Wrap"
+                     Text="This build has no changelog." />
+          <ItemsControl ItemsSource="{Binding Releases}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="local:ChangelogRelease">
+                <StackPanel Margin="0,0,0,8">
+                  <Button Classes="link" Command="{Binding ToggleCommand}" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch" Padding="0,2">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="release" Text="{Binding Title}" FontWeight="Bold" />
+                      <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding Date}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                  <StackPanel IsVisible="{Binding IsExpanded}" Spacing="3">
+                    <!-- Something the player has to do or will lose with this update -->
+                    <Border IsVisible="{Binding HasHeadsUp}" Background="#33FFB400" BorderBrush="#FFB400"
+                            BorderThickness="3,0,0,0" Padding="8,5" Margin="0,4,0,2">
+                      <TextBlock Classes="news" Foreground="#F5F5F5">
+                        <Run Text="Heads-up:" FontWeight="Bold" Foreground="#FFB400" />
+                        <Run Text="{Binding HeadsUp}" />
+                      </TextBlock>
+                    </Border>
+                    <TextBlock IsVisible="{Binding HasSummary}" Classes="news" Text="{Binding Summary}" Margin="0,2,0,0" />
+                    <ItemsControl ItemsSource="{Binding Sections}" />
+                    <Button IsVisible="{Binding HasUnderTheHood}" Classes="link" Command="{Binding ToggleUnderTheHoodCommand}"
+                            Padding="0,2" Margin="0,8,0,0" FontSize="12"
+                            Content="{Binding ShowUnderTheHood, Converter={x:Static views:StateConverters.UnderTheHood}}" />
+                    <ItemsControl IsVisible="{Binding ShowUnderTheHood}" ItemsSource="{Binding UnderTheHood}" />
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      </Panel>
     </Border>
 
     <Button Classes="play" IsVisible="{Binding IsHome}" Canvas.Left="716" Canvas.Top="596"

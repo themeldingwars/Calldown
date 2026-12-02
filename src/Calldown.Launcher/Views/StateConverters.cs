@@ -27,6 +27,11 @@ public static class StateConverters
         }
     );
 
+    public static readonly IValueConverter Upper = new FuncValueConverter<string, string>(text => text?.ToUpperInvariant() ?? "");
+
+    public static readonly IValueConverter UnderTheHood =
+        new FuncValueConverter<bool, string>(open => open ? "▾ Under the Hood" : "▸ Under the Hood");
+
     public static readonly IValueConverter ServerBrush = new FuncValueConverter<string, IBrush>(text =>
         text switch
         {

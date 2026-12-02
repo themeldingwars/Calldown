@@ -30,6 +30,10 @@ public sealed class LauncherSettings
     public string Collision { get; set; } = "zone+assets";
     public PortSettings Ports { get; set; } = new();
 
+    // The version that last showed WHAT'S NEW and its changelog, a newer version with another changelog gets the dot
+    public string? ChangelogShownVersion { get; set; }
+    public string? ChangelogShownHash { get; set; }
+
     // The account the launcher made, the client logs in with it on Play
     public string? AccountEmail { get; set; }
 
