@@ -40,6 +40,15 @@ $apps = @(
 
 $runtime = Join-Path $package 'runtime'
 
+# A release builds the commits in stack.json, a local package from other commits is only for testing
+$stack = Get-Content (Join-Path $calldown 'stack.json') -Raw | ConvertFrom-Json
+foreach ($repo in $stack.PSObject.Properties) {
+    $head = git -C (Join-Path $TmwRoot $repo.Name) rev-parse HEAD
+    if ($head -ne $repo.Value) {
+        Write-Warning "$($repo.Name) is at $head, stack.json pins $($repo.Value)"
+    }
+}
+
 function Publish([string] $project, [string] $target, [bool] $retarget) {
     Write-Host "Publishing $project"
     # Players have no .NET installed, each exe finds runtime\ relative to itself

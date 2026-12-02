@@ -34,10 +34,19 @@ jobs:
           path: Calldown
           persist-credentials: false
           fetch-depth: 0
+      - name: Read stack.json
+        id: stack
+        run: |
+          {
+            echo "pin=$(jq -r '.PIN' Calldown/stack.json)"
+            echo "rin=$(jq -r '."RIN.WebAPI"' Calldown/stack.json)"
+            echo "sdbrowser=$(jq -r '.SDBrowser' Calldown/stack.json)"
+          } >> "$GITHUB_OUTPUT"
       - name: Checkout PIN
         uses: actions/checkout@v7
         with:
           repository: themeldingwars/PIN
+          ref: ${{ steps.stack.outputs.pin }}
           path: PIN
           persist-credentials: false
           fetch-depth: 0
@@ -46,6 +55,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: themeldingwars/RIN.WebAPI
+          ref: ${{ steps.stack.outputs.rin }}
           path: RIN.WebAPI
           persist-credentials: false
           fetch-depth: 0
@@ -53,6 +63,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: themeldingwars/SDBrowser
+          ref: ${{ steps.stack.outputs.sdbrowser }}
           path: SDBrowser
           persist-credentials: false
           fetch-depth: 0
