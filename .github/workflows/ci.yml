@@ -83,3 +83,21 @@ jobs:
       - name: Build
         working-directory: Calldown
         run: dotnet build Calldown.sln --configuration Release --no-restore
+
+      # The package publishes every app again with its own settings, so it can't reuse the build above
+      - name: Cache Downloads
+        if: matrix.platform.name == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: Calldown/artifacts/cache
+          key: package-downloads-${{ hashFiles('Calldown/build/package.ps1') }}
+      - name: Package
+        if: matrix.platform.name == 'Windows'
+        working-directory: Calldown
+        run: pwsh build/package.ps1 -Zip
+      - name: Upload Package
+        if: matrix.platform.name == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Calldown/artifacts/package/*.zip
+          archive: false
