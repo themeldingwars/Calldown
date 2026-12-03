@@ -151,6 +151,9 @@ public sealed partial class ServerPart(string key, string name) : ObservableObje
         {
             Set(PartState.Stopped, "Stopped");
         }
+
+        _log?.Dispose();
+        _log = null;
     }
 
     private async Task<bool> WaitForExitAsync(Process process, CancellationToken ct)
