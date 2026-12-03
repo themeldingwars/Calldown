@@ -176,7 +176,7 @@ public sealed class Supervisor
         RinWebApi.Environment["DevServer__DevGameServerURL"] = $"localhost:{ports.Matrix}";
         RinWebApi.Environment["DevServer__DevSessionId"] = DevSessionId;
         RinWebApi.Environment["WebApiConfig__BaseURL"] = _settings.OperatorHost;
-        RinWebApi.Environment["WebApiConfig__StreamingAssetsPath"] = StreamingAssets.DefaultPath;
+        RinWebApi.Environment["WebApiConfig__StreamingAssetsPath"] = Paths.StreamingAssetsDir;
         RinWebApi.HealthCheck = ct => IsHealthyAsync($"{_settings.OperatorHost}/health", http2: false, ct);
 
         App(GameServer, "pin-gameserver", "GameServer.exe");

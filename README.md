@@ -17,11 +17,11 @@ Download the latest package from the [CI runs on `master`](https://github.com/th
 
 You need Windows, the Firefall V1962 client install and write access to its folder, as the launcher edits `firefall.ini` and patches `FirefallClient.exe` to bypass RedHanded.
 
-The first start finds the client and configures it. The server is set up the first time it's started, through PLAY NOW! or START SERVER: the database, the SDB import and the collision cache, which takes about 8 minutes. After that, PLAY NOW! starts the server and the game, and logs you in with an account the launcher created for you. START SERVER and STOP SERVER run the server without the game, and "Restore client" puts the client back the way it was.
+The first start finds the client and configures it. The server is set up the first time it's started, through PLAY NOW! or START SERVER: the database, the SDB import and the collision cache, which takes about 8 minutes. After that, PLAY NOW! starts the server and the game, and logs you in with an account the launcher created for you. START SERVER and STOP SERVER run the server without the game. The settings (⚙) show where the world cache, the database, the streaming assets and the logs are and how big they are, and "Restore original client" there puts the client back the way it was.
 
 Keep in mind:
 
-- Everything lives in `%LocalAppData%\Calldown`: the database, the collision cache, the settings and the logs of every server part
+- Everything lives in `%LocalAppData%\Calldown`: the database, the collision cache, the streaming assets, the settings and the logs of every server part. The settings can move all of it but `settings.json` to another folder, e.g. a bigger drive
 - RIN uses its own certificate for `localhost`, which the server's first start adds to your user's trusted root certificates. The client's login rejects an issuer Windows doesn't trust
 - `Calldown.exe --headless` runs the server without the window until Ctrl+C
 

@@ -94,6 +94,15 @@
     <Style Selector="Button#CloseButton:pressed /template/ Image#Art">
       <Setter Property="Source" Value="/Assets/Frame/close-pressed.png" />
     </Style>
+    <Style Selector="Button#SettingsButton /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/gear.png" />
+    </Style>
+    <Style Selector="Button#SettingsButton:pointerover /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/gear-hover.png" />
+    </Style>
+    <Style Selector="Button#SettingsButton:pressed /template/ Image#Art">
+      <Setter Property="Source" Value="/Assets/Frame/gear-pressed.png" />
+    </Style>
     <Style Selector="Button#MinimizeButton /template/ Image#Art">
       <Setter Property="Source" Value="/Assets/Frame/minimize.png" />
     </Style>

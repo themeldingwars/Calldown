@@ -25,6 +25,9 @@ public sealed class LauncherSettings
 
     public string? FirefallPath { get; set; }
 
+    // Calldown's files, when they were moved away from next to this file
+    public string? DataPath { get; set; }
+
     // The first start only gets the client ready, the server's database and world are built on its own first start
     public bool SetupDone { get; set; }
     public bool ServerSetUp { get; set; }
@@ -50,6 +53,13 @@ public sealed class LauncherSettings
 
     public static LauncherSettings Load()
     {
+        var settings = Read();
+        Paths.UseDataDir(settings.DataPath);
+        return settings;
+    }
+
+    private static LauncherSettings Read()
+    {
         try
         {
             if (File.Exists(Paths.SettingsFile))
@@ -67,7 +77,7 @@ public sealed class LauncherSettings
 
     public void Save()
     {
-        Directory.CreateDirectory(Paths.DataDir);
+        Directory.CreateDirectory(Paths.HomeDir);
         File.WriteAllText(Paths.SettingsFile, JsonSerializer.Serialize(this, Json));
     }
 

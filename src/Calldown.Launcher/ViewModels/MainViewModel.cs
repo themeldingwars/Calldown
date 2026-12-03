@@ -13,6 +13,7 @@ public enum Page
 {
     Setup,
     Home,
+    Settings,
 }
 
 public sealed partial class SetupStep(string name) : ObservableObject
@@ -58,6 +59,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         Releases = Changelog.Load();
+
     }
 
     public Supervisor Supervisor { get; }
@@ -87,7 +89,9 @@ public sealed partial class MainViewModel : ObservableObject
         ?? "dev";
 
     // Set by the window, opens a folder picker
-    public Func<Task<string?>>? PickFolder { get; set; }
+    public Func<string, Task<string?>>? PickFolder { get; set; }
+
+    private const string PickFirefallTitle = "Pick the Firefall folder, the one with system\\ and firefall.ini";
 
     // Set by the window, puts text on the clipboard
     public Func<string, Task>? CopyText { get; set; }
@@ -100,17 +104,17 @@ public sealed partial class MainViewModel : ObservableObject
         Releases.Count > 0 && Changelog.Hash != _settings.ChangelogShownHash && IsNewer(Version, _settings.ChangelogShownVersion);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsHome))]
+    [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsHome), nameof(IsSettings))]
     private Page _page;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(ServerCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(ServerCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand), nameof(MoveDataCommand), nameof(ChangeInstallCommand))]
     [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText), nameof(ServerButtonText), nameof(ShowNotSetUp), nameof(ShowParts), nameof(IsSettingUp))]
     private bool _busy;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayText))]
-    [NotifyCanExecuteChangedFor(nameof(PlayCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(MoveDataCommand))]
     private bool _playing;
 
     [ObservableProperty]
@@ -129,6 +133,40 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool IsSetup => Page == Page.Setup;
     public bool IsHome => Page == Page.Home;
+    public bool IsSettings => Page == Page.Settings;
+
+    public string DataDir => Paths.DataDir;
+
+    // Built again after a move, the paths change with the data folder
+    public IReadOnlyList<DataFolder> DataFolders =>
+    [
+        new("World cache", "collision\\1962, the zones' collision and navmeshes", Paths.CollisionDir),
+        new("Database", "db, accounts and characters", Paths.DbDir),
+        new("Streaming assets", "streaming-assets, textures and voice for the client", Paths.StreamingAssetsDir),
+        new("Logs", "every server part's log", Paths.LogsDir),
+    ];
+
+    private IReadOnlyList<DataFolder> _shownFolders = [];
+
+    public IReadOnlyList<DataFolder> ShownFolders
+    {
+        get => _shownFolders;
+        private set => SetProperty(ref _shownFolders, value);
+    }
+
+    [ObservableProperty]
+    // The server would open the files that are being copied
+    [NotifyCanExecuteChangedFor(nameof(MoveDataCommand), nameof(PlayCommand), nameof(ServerCommand), nameof(CloseSettingsCommand), nameof(ChangeInstallCommand))]
+    private bool _moving;
+
+    [ObservableProperty]
+    private string _dataSummary = "";
+
+    [ObservableProperty]
+    private string _clientStatus = "";
+
+    [ObservableProperty]
+    private string _settingsMessage = "";
 
     public string PlayText => Playing ? "PLAYING…" : Busy ? "STARTING…" : "PLAY";
 
@@ -178,7 +216,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ChangeFolderAsync()
     {
-        if (PickFolder is null || await PickFolder() is not { } folder)
+        if (PickFolder is null || await PickFolder(PickFirefallTitle) is not { } folder)
         {
             return;
         }
@@ -233,7 +271,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanPlay() => !Busy && !Playing;
+    private bool CanPlay() => !Busy && !Playing && !Moving;
 
     [RelayCommand]
     private void ShowTab(string tab) => ShowNews = tab == "news";
@@ -335,7 +373,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanChangeServer() => !Busy;
+    private bool CanChangeServer() => !Busy && !Moving;
 
     [RelayCommand]
     private static void OpenLogs()
@@ -364,10 +402,152 @@ public sealed partial class MainViewModel : ObservableObject
 
         var result = ClientSetup.Restore(Install, FileLogger.Instance);
         RinCertificate.Untrust();
-        Message = result.Message;
+        SettingsMessage = result.Message;
+        UpdateClientStatus();
     }
 
     private bool CanRestoreClient() => !Busy && !Playing;
+
+    [RelayCommand]
+    public async Task OpenSettingsAsync()
+    {
+        SettingsMessage = "";
+        UpdateClientStatus();
+        Page = Page.Settings;
+
+        await MeasureAsync();
+    }
+
+    private async Task<long> MeasureAsync()
+    {
+        OnPropertyChanged(nameof(DataDir));
+        ShownFolders = DataFolders;
+        DataSummary = "Measuring…";
+        await Task.WhenAll(ShownFolders.Select(f => f.MeasureAsync()));
+        var total = await Task.Run(() => DataFolder.SizeOf(Paths.DataDir));
+        DataSummary = FreeSpace(Paths.DataDir) is { } free
+            ? $"{DataFolder.Format(total)} in all, {DataFolder.Format(free.Bytes)} free on {free.Drive}"
+            : $"{DataFolder.Format(total)} in all";
+        return total;
+    }
+
+    /// <summary>
+    /// Moves Calldown's files to a picked folder, settings.json stays where it is and points at them.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanMoveData))]
+    private async Task MoveDataAsync()
+    {
+        SettingsMessage = "";
+        if (Supervisor.IsRunning || Supervisor.Database.State is PartState.Ready or PartState.Starting)
+        {
+            SettingsMessage = "Stop the server first, it has the files open";
+            return;
+        }
+
+        if (PickFolder is null || await PickFolder("Pick where Calldown keeps its files") is not { } picked)
+        {
+            return;
+        }
+
+        Moving = true;
+        var from = Paths.DataDir;
+        try
+        {
+            var target = DataMove.Target(picked);
+            var total = await Task.Run(() => DataFolder.SizeOf(Paths.DataDir));
+            if (DataMove.Check(target, total) is { } problem)
+            {
+                SettingsMessage = problem;
+                return;
+            }
+
+            var progress = new Progress<long>(done =>
+                DataSummary = $"Moving, {DataFolder.Format(done)} of {DataFolder.Format(total)}");
+            DataSummary = "Moving…";
+            await DataMove.MoveAsync(target, progress, () =>
+            {
+                _settings.DataPath = string.Equals(target, Paths.HomeDir, StringComparison.OrdinalIgnoreCase) ? null : target;
+                _settings.Save();
+                Paths.UseDataDir(_settings.DataPath);
+            });
+
+            FileLogger.Instance.LogInformation("Moved Calldown's files from {From} to {To}", from, target);
+        }
+        catch (Exception e)
+        {
+            FileLogger.Instance.LogError(e, "Moving Calldown's files from {From} failed", from);
+            SettingsMessage = $"Moving the files failed: {e.Message}";
+        }
+        finally
+        {
+            Moving = false;
+            await MeasureAsync();
+        }
+    }
+
+    private bool CanMoveData() => !Moving && !Busy && !Playing;
+
+    [RelayCommand(CanExecute = nameof(CanCloseSettings))]
+    private void CloseSettings() => Page = Page.Home;
+
+    private bool CanCloseSettings() => !Moving;
+
+    [RelayCommand]
+    private static void OpenDataFolder() => DataFolder.OpenFolder(Paths.DataDir);
+
+    [RelayCommand]
+    private void OpenFirefallFolder()
+    {
+        if (Install is { } install)
+        {
+            DataFolder.OpenFolder(install.Root);
+        }
+    }
+
+    /// <summary>
+    /// Switches to another install and configures it, the server picks up its SDB and maps on the next start.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangeServer))]
+    private async Task ChangeInstallAsync()
+    {
+        if (PickFolder is null || await PickFolder(PickFirefallTitle) is not { } folder)
+        {
+            return;
+        }
+
+        var install = new FirefallInstall(folder);
+        if (!install.IsValid)
+        {
+            SettingsMessage = $"{folder} has no system\\db\\clientdb.sd2, pick the folder that contains system\\ and firefall.ini";
+            return;
+        }
+
+        UseInstall(install);
+        var configured = ClientSetup.Configure(install, _settings.OperatorHost, FileLogger.Instance);
+        SettingsMessage = configured.Success
+            ? Supervisor.IsRunning ? "Switched, the server uses it after its next start" : ""
+            : configured.Message;
+        UpdateClientStatus();
+        OnPropertyChanged(nameof(Install));
+    }
+
+    private void UpdateClientStatus() =>
+        ClientStatus = Install is not { IsValid: true } install ? "No Firefall install found"
+            : ClientSetup.IsConfigured(install, _settings.OperatorHost) ? "Configured for Calldown, the originals are kept as backups"
+            : "Not configured, PLAY NOW! configures it";
+
+    private static (string Drive, long Bytes)? FreeSpace(string path)
+    {
+        try
+        {
+            var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!);
+            return (drive.Name.TrimEnd('\\'), drive.AvailableFreeSpace);
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return null;
+        }
+    }
 
     public async Task ShutdownAsync()
     {

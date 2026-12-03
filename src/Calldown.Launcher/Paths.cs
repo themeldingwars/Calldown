@@ -11,17 +11,23 @@ public static class Paths
     public static string ServerDir => Path.Combine(PackageRoot, "server");
     public static string PostgresBin => Path.Combine(PackageRoot, "postgres", "bin");
 
-    public static string DataDir { get; } =
+    public static string HomeDir { get; } =
         Environment.GetEnvironmentVariable("CALLDOWN_DATA") is { Length: > 0 } data
             ? Path.GetFullPath(data)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Calldown");
 
+    public static string SettingsFile => Path.Combine(HomeDir, "settings.json");
+
+    public static string DataDir { get; private set; } = HomeDir;
+
+    public static void UseDataDir(string? path) => DataDir = path is { Length: > 0 } ? Path.GetFullPath(path) : HomeDir;
+
     public static string DbDir => Path.Combine(DataDir, "db");
     public static string LogsDir => Path.Combine(DataDir, "logs");
     public static string CertsDir => Path.Combine(DataDir, "certs");
-    public static string SettingsFile => Path.Combine(DataDir, "settings.json");
+    public static string StreamingAssetsDir => Path.Combine(DataDir, "streaming-assets");
 
-    // Shared with the AppHost, both build the same cache
+    // Shared with the AppHost as long as the files weren't moved, both build the same cache
     public static string CollisionDir => Path.Combine(DataDir, "collision", "1962");
 
     public static string App(string name) => Path.Combine(ServerDir, name);

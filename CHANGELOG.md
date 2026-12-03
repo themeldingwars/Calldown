@@ -26,6 +26,8 @@ Keep in mind, that the launcher folds the last two under "Under the Hood", so pl
 ### Launcher
 
 - The first start only sets up the client, the server builds its database and world the first time it's started
+- Settings (⚙) show where Calldown keeps the world cache, the database, the streaming assets and the logs, and how much space they take, and can move them to another folder
+- "Restore client" and picking another Firefall folder moved to the settings
 
 ## 2026-12-02
 

@@ -59,6 +59,8 @@
            PointerPressed="OnFramePressed" />
     <Image Source="/Assets/Frame/frame-rim.png" Canvas.Left="18" Canvas.Top="71" Stretch="None" IsHitTestVisible="False" ZIndex="2" />
 
+    <Button Name="SettingsButton" Classes="art" Canvas.Left="868" Canvas.Top="100" ZIndex="3"
+            Command="{Binding OpenSettingsCommand}" ToolTip.Tip="Settings" IsVisible="{Binding IsHome}" />
     <StackPanel Orientation="Horizontal" Canvas.Left="910" Canvas.Top="100" Spacing="4" ZIndex="3">
       <Button Name="MinimizeButton" Classes="art" Click="OnMinimize" ToolTip.Tip="Minimize" />
       <Button Name="CloseButton" Classes="art" Click="OnClose" ToolTip.Tip="Close and stop the server" />
@@ -188,14 +190,67 @@
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Content="{Binding ServerButtonText}" Command="{Binding ServerCommand}" />
         <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" VerticalAlignment="Center" />
-        <Button Content="Restore client" Command="{Binding RestoreClientCommand}" Classes="link" VerticalAlignment="Center"
-                ToolTip.Tip="Puts firefall.ini and FirefallClient.exe back the way they were before Calldown" />
         <TextBlock Classes="muted" VerticalAlignment="Center" Margin="12,0,0,0">
           <Run Text="Calldown" />
           <Run Text="{Binding Version}" />
         </TextBlock>
       </StackPanel>
     </StackPanel>
+
+    <!-- Settings, over the whole banner like the first start -->
+    <Border Classes="panel" IsVisible="{Binding IsSettings}" Canvas.Left="56" Canvas.Top="150" Width="928" Height="520" Padding="28,22">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <TextBlock Text="SETTINGS" Classes="heading" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,36,*" Margin="0,4,0,0">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="section" Text="FIREFALL" />
+            <TextBlock Classes="news" Text="{Binding Install.Root, FallbackValue=''}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" FontSize="12" Text="{Binding ClientStatus}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <Button Classes="link" Content="Change folder…" Command="{Binding ChangeInstallCommand}" Padding="0,2" />
+              <Button Classes="link" Content="Open" Command="{Binding OpenFirefallFolderCommand}" Padding="0,2" />
+              <Button Classes="link" Content="Restore original client" Command="{Binding RestoreClientCommand}" Padding="0,2"
+                      ToolTip.Tip="Puts firefall.ini and FirefallClient.exe back the way they were before Calldown" />
+            </StackPanel>
+            <TextBlock Text="{Binding SettingsMessage}" Foreground="#E0B04C" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+
+          <StackPanel Grid.Column="2" Spacing="6">
+            <TextBlock Classes="section" Text="CALLDOWN'S FILES" />
+            <TextBlock Classes="news" Text="{Binding DataDir}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="14">
+              <Button Classes="link" Content="Open" Command="{Binding OpenDataFolderCommand}" Padding="0,2" />
+              <Button Classes="link" Content="Move…" Command="{Binding MoveDataCommand}" Padding="0,2"
+                      ToolTip.Tip="Moves everything but settings.json, with the server stopped" />
+              <TextBlock Classes="muted" FontSize="12" VerticalAlignment="Center" Text="{Binding DataSummary}" />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding ShownFolders}" Margin="0,8,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:DataFolder">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,4">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" FontSize="14" />
+                      <TextBlock Classes="muted" FontSize="12" Text="{Binding Detail}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="news" Text="{Binding Size}" VerticalAlignment="Center" Margin="12,0" />
+                    <Button Grid.Column="2" Classes="link" Content="Open" Command="{Binding OpenCommand}"
+                            ToolTip.Tip="{Binding Path}" Padding="0" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12">
+          <Button Content="BACK" Command="{Binding CloseSettingsCommand}" />
+          <TextBlock Classes="muted" VerticalAlignment="Center" Margin="12,0,0,0">
+            <Run Text="Calldown" />
+            <Run Text="{Binding Version}" />
+          </TextBlock>
+        </StackPanel>
+      </Grid>
+    </Border>
 
     <!-- Shown while closing stops the server, which takes a few seconds. Above the content, below the rim -->
     <Border Name="Stopping" IsVisible="False" ZIndex="1" Canvas.Left="20" Canvas.Top="73" Width="995" Height="635" Background="#D9000000">

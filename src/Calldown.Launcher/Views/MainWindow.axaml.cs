@@ -56,6 +56,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // Stopping halfway would leave a partial copy in the new folder, which a second try then refuses
+        if (vm.Moving)
+        {
+            e.Cancel = true;
+            vm.SettingsMessage = "Close Calldown again once the files are moved";
+            return;
+        }
+
         // Stops the server and the database first, the job object only catches what's left. Another close while
         // that runs would kill the database halfway through its shutdown, so it waits for the first one.
         e.Cancel = true;
@@ -90,11 +98,9 @@ public sealed partial class MainWindow : Window
 
     private void OnClose(object? sender, RoutedEventArgs e) => Close();
 
-    private async Task<string?> PickFolderAsync()
+    private async Task<string?> PickFolderAsync(string title)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions { Title = "Pick the Firefall folder, the one with system\\ and firefall.ini" }
-        );
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 }
