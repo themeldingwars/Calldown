@@ -17,12 +17,12 @@ Download the latest package from the [CI runs on `master`](https://github.com/th
 
 You need Windows, the Firefall V1962 client install and write access to its folder, as the launcher edits `firefall.ini` and patches `FirefallClient.exe` to bypass RedHanded.
 
-The first start finds the client, configures it, sets up the database and builds the collision cache, which takes about 8 minutes. After that, PLAY NOW! starts the server and the game, and logs you in with an account the launcher created for you. START SERVER and STOP SERVER run the server without the game, and "Restore client" puts the client back the way it was.
+The first start finds the client and configures it. The server is set up the first time it's started, through PLAY NOW! or START SERVER: the database, the SDB import and the collision cache, which takes about 8 minutes. After that, PLAY NOW! starts the server and the game, and logs you in with an account the launcher created for you. START SERVER and STOP SERVER run the server without the game, and "Restore client" puts the client back the way it was.
 
 Keep in mind:
 
 - Everything lives in `%LocalAppData%\Calldown`: the database, the collision cache, the settings and the logs of every server part
-- RIN uses its own certificate for `localhost`, which the first start adds to your user's trusted root certificates. The client's login rejects an issuer Windows doesn't trust
+- RIN uses its own certificate for `localhost`, which the server's first start adds to your user's trusted root certificates. The client's login rejects an issuer Windows doesn't trust
 - `Calldown.exe --headless` runs the server without the window until Ctrl+C
 
 `./build/package.ps1 -Zip` builds the package from PIN, RIN.WebAPI and SDBrowser checked out next to Calldown at the commits in `stack.json`. It writes `artifacts/package/Calldown` and the zip next to it.

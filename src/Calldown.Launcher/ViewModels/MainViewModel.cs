@@ -66,9 +66,21 @@ public sealed partial class MainViewModel : ObservableObject
     public SetupStep ConfigureStep { get; }
     public ObservableCollection<SetupStep> Steps { get; }
 
-    public IReadOnlyList<ServerPart> SetupParts => [Supervisor.Database, Supervisor.DbSetup, Supervisor.Collision];
+    // Every part runs on every start, so any of them can be the one that fails. In the order they start
     public IReadOnlyList<ServerPart> RunningParts =>
-        [Supervisor.Database, Supervisor.Collision, Supervisor.RinWebApi, Supervisor.GameServer, Supervisor.Matrix];
+    [
+        Supervisor.Database, Supervisor.DbSetup, Supervisor.Collision, Supervisor.RinInternal, Supervisor.RinWebApi,
+        Supervisor.GameServer, Supervisor.Matrix,
+    ];
+
+    public bool ServerSetUp => _settings.ServerSetUp;
+
+    // Until something was tried, so a failed setup keeps its rows with the reason
+    public bool ShowNotSetUp => !ServerSetUp && !Busy && Supervisor.Parts.All(p => p.State == PartState.Waiting);
+
+    public bool ShowParts => !ShowNotSetUp;
+
+    public bool IsSettingUp => Busy && !ServerSetUp && Supervisor.IsRunning;
 
     public string Version { get; } =
         typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
@@ -93,7 +105,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(ServerCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand))]
-    [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText), nameof(ServerButtonText))]
+    [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText), nameof(ServerButtonText), nameof(ShowNotSetUp), nameof(ShowParts), nameof(IsSettingUp))]
     private bool _busy;
 
     [ObservableProperty]
@@ -121,7 +133,8 @@ public sealed partial class MainViewModel : ObservableObject
     public string PlayText => Playing ? "PLAYING…" : Busy ? "STARTING…" : "PLAY";
 
     public string ServerText =>
-        Busy ? "starting"
+        Busy ? ServerSetUp ? "starting" : "setting up"
+        : !ServerSetUp && Supervisor.Parts.All(p => p.State == PartState.Waiting) ? "not set up yet"
         : Supervisor.IsRunning && Supervisor.Matrix.State == PartState.Ready ? "running"
         : Supervisor.Parts.Any(p => p.State == PartState.Failed) ? "failed"
         : "stopped";
@@ -147,15 +160,6 @@ public sealed partial class MainViewModel : ObservableObject
             if (!configured.Success)
             {
                 SetupFailed = true;
-                return;
-            }
-
-            var ready = await Supervisor.StartAsync(Install!, worldOnly: true, CancellationToken.None);
-            await Supervisor.StopAsync();
-            if (!ready)
-            {
-                SetupFailed = true;
-                Message = "Setup didn't finish, the logs folder has the details.";
                 return;
             }
 
@@ -274,10 +278,19 @@ public sealed partial class MainViewModel : ObservableObject
                 }
             }
 
-            if (!await Supervisor.StartAsync(install, worldOnly: false, CancellationToken.None))
+            if (!await Supervisor.StartAsync(install, CancellationToken.None))
             {
-                Message = "The server didn't come up, the logs folder has the details.";
+                Message = ServerSetUp
+                    ? "The server didn't come up, the logs folder has the details."
+                    : "The server's setup didn't finish, the logs folder has the details.";
                 return false;
+            }
+
+            if (!ServerSetUp)
+            {
+                _settings.ServerSetUp = true;
+                _settings.Save();
+                OnPropertyChanged(nameof(ServerSetUp));
             }
 
             return true;
@@ -397,6 +410,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(ServerText));
             OnPropertyChanged(nameof(ServerButtonText));
+            OnPropertyChanged(nameof(ShowNotSetUp));
+            OnPropertyChanged(nameof(ShowParts));
+            OnPropertyChanged(nameof(IsSettingUp));
         });
 
     private void Track(Process game)

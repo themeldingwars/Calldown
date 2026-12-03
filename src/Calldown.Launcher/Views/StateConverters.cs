@@ -36,7 +36,7 @@ public static class StateConverters
         text switch
         {
             "running" => new SolidColorBrush(Color.Parse("#5FB878")),
-            "starting" => new SolidColorBrush(Color.Parse("#E0B04C")),
+            "starting" or "setting up" => new SolidColorBrush(Color.Parse("#E0B04C")),
             "failed" => new SolidColorBrush(Color.Parse("#E05A4C")),
             _ => new SolidColorBrush(Color.Parse("#6B7380")),
         }

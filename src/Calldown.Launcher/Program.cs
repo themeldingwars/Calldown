@@ -57,7 +57,7 @@ internal static partial class Program
             stop.Cancel();
         };
 
-        var started = await supervisor.StartAsync(new FirefallInstall(root), worldOnly: false, stop.Token);
+        var started = await supervisor.StartAsync(new FirefallInstall(root), stop.Token);
         if (started)
         {
             Console.WriteLine($"Server is running, the client connects to {settings.OperatorHost}. Ctrl+C stops it.");

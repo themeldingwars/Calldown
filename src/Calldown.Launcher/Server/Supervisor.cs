@@ -58,10 +58,9 @@ public sealed class Supervisor
     public bool IsRunning => _run is not null;
 
     /// <summary>
-    /// Starts everything, or with worldOnly just what the first start prepares: database, game data and collision cache.
     /// Returns false and leaves the failed part with its reason when something doesn't come up.
     /// </summary>
-    public async Task<bool> StartAsync(FirefallInstall install, bool worldOnly, CancellationToken ct)
+    public async Task<bool> StartAsync(FirefallInstall install, CancellationToken ct)
     {
         _run = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = _run.Token;
@@ -73,7 +72,7 @@ public sealed class Supervisor
 
         try
         {
-            if (!worldOnly && BusyPort() is { } busy)
+            if (BusyPort() is { } busy)
             {
                 RinWebApi.Set(PartState.Failed, $"Port {busy} is in use, is another Firefall server running?");
                 return false;
@@ -110,11 +109,6 @@ public sealed class Supervisor
             if (CollisionScope.Parse(_settings.Collision) is { Enabled: true } collision && !await BuildWorldAsync(collision, token))
             {
                 return false;
-            }
-
-            if (worldOnly)
-            {
-                return true;
             }
 
             var rin = await Task.WhenAll(RinInternal.StartAsync(token), RinWebApi.StartAsync(token));

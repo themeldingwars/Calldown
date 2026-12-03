@@ -24,7 +24,10 @@ public sealed class LauncherSettings
     };
 
     public string? FirefallPath { get; set; }
+
+    // The first start only gets the client ready, the server's database and world are built on its own first start
     public bool SetupDone { get; set; }
+    public bool ServerSetUp { get; set; }
     public int ZoneId { get; set; } = 448;
     public string PreloadZones { get; set; } = "1030";
     public string Collision { get; set; } = "zone+assets";

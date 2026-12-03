@@ -21,6 +21,12 @@ Keep in mind, that the launcher folds the last two under "Under the Hood", so pl
 
 ---
 
+## 2026-12-03
+
+### Launcher
+
+- The first start only sets up the client, the server builds its database and world the first time it's started
+
 ## 2026-12-02
 
 The first package! Firefall on your own PC, no Docker, no .NET SDK and no server to set up by hand. The last release of the server was PIN 1.2.0 in June 2023, back then you could walk around New Eden and not much else.

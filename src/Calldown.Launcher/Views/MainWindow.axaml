@@ -80,29 +80,9 @@
         <StackPanel Spacing="6">
           <TextBlock Text="SETTING UP FIREFALL" Classes="heading" Margin="0,0,0,4" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,16"
-                     Text="Calldown points your Firefall install at a server on this PC and prepares the world. Building the world takes a few minutes the first time." />
+                     Text="Calldown finds your Firefall install and gets it ready. The server is set up the first time you start it." />
 
-          <StackPanel>
-            <ItemsControl ItemsSource="{Binding Steps}" />
-            <!-- Same columns as the steps above, the panel's template on the home page is narrower -->
-            <ItemsControl ItemsSource="{Binding SetupParts}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="server:ServerPart">
-                  <Grid ColumnDefinitions="28,170,*" RowDefinitions="Auto,Auto" Margin="0,6">
-                    <TextBlock Text="{Binding State, Converter={x:Static views:StateConverters.Glyph}}"
-                               Foreground="{Binding State, Converter={x:Static views:StateConverters.Brush}}"
-                               FontSize="16" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="muted" TextTrimming="CharacterEllipsis"
-                               VerticalAlignment="Center" ToolTip.Tip="{Binding Status}" />
-                    <ProgressBar Grid.Row="1" Grid.Column="2" Minimum="0" Maximum="1" Margin="0,6,0,0"
-                                 Value="{Binding Progress, TargetNullValue=0}"
-                                 IsVisible="{Binding ShowProgress}" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Steps}" />
 
           <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" Margin="0,12,0,0" />
           <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" />
@@ -141,7 +121,14 @@
                    Fill="{Binding ServerText, Converter={x:Static views:StateConverters.ServerBrush}}" />
           <TextBlock Text="{Binding ServerText}" FontSize="15" VerticalAlignment="Center" />
         </StackPanel>
-        <ItemsControl ItemsSource="{Binding RunningParts}" />
+        <StackPanel IsVisible="{Binding ShowNotSetUp}" Spacing="12">
+          <TextBlock Classes="news" TextWrapping="Wrap"
+                     Text="Its first start builds the world and the game data for this PC, which takes several minutes. After that it's up in seconds." />
+          <Button Content="START SERVER" Command="{Binding ServerCommand}" HorizontalAlignment="Left" />
+        </StackPanel>
+        <ItemsControl IsVisible="{Binding ShowParts}" ItemsSource="{Binding RunningParts}" />
+        <TextBlock IsVisible="{Binding IsSettingUp}" Classes="muted" TextWrapping="Wrap" Margin="0,10,0,0"
+                   Text="Only this once, later starts take seconds." />
         <TextBlock Text="{Binding Message}" Foreground="#E05A4C" TextWrapping="Wrap" Margin="0,10,0,0" />
       </StackPanel>
 
