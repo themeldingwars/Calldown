@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -30,7 +29,7 @@ public sealed partial class DataFolder(string name, string detail, string path) 
     public static void OpenFolder(string path)
     {
         Directory.CreateDirectory(path);
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        Shell.Open(path);
     }
 
     // Files Postgres or a server part holds open still count, a folder that vanishes halfway is just smaller
