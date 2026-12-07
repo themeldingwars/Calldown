@@ -8,7 +8,10 @@ public static class Paths
             ? Path.GetFullPath(root)
             : AppContext.BaseDirectory;
 
-    public static string ServerDir => Path.Combine(PackageRoot, "server");
+    public static string PackageServerDir => Path.Combine(PackageRoot, "server");
+
+    // An installed server update, otherwise the package's own
+    public static string ServerDir => Server.ServerStacks.ActiveDir ?? PackageServerDir;
     public static string PostgresBin => Path.Combine(PackageRoot, "postgres", "bin");
 
     public static string HomeDir { get; } =

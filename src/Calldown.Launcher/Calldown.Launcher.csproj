@@ -28,6 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="StackContract" Value="$(StackContract)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Calldown.Core\Calldown.Core.csproj" />
   </ItemGroup>
 
