@@ -21,48 +21,40 @@ Keep in mind, that the launcher folds the last two under "Under the Hood", so pl
 
 ---
 
-## 2026-12-03
+## 2026-12-07
 
-### Launcher
-
-- The first start only sets up the client, the server builds its database and world the first time it's started
-- Settings (⚙) show where Calldown keeps the world cache, the database, the streaming assets and the logs, and how much space they take, and can move them to another folder
-- "Restore client" and picking another Firefall folder moved to the settings
-
-## 2026-12-02
-
-The first package! Firefall on your own PC, no Docker, no .NET SDK and no server to set up by hand. The last release of the server was PIN 1.2.0 in June 2023, back then you could walk around New Eden and not much else.
+Firefall on your own PC, without Docker, without the .NET SDK and without having to set up a server by hand. The last release of the server was PIN 1.2.0 back in June 2023, at that point you could log in, walk around New Eden and that was about it. Since then PIN has grown into an actual game server and RIN.WebAPI answers everything the client asks the web for. As such, this list is quite a bit longer than what you'll see in later updates.
 
 ### In the game
 
-- Weapons work like on the live servers, with their fire modes, spread, ammo per weapon, regenerating clips, headshots and crits
-- Creatures and NPCs from all over the game wander, patrol, aggro and use their abilities, e.g. the Brontodon herds of New Eden or NPC gunners on Engineer turrets
-- Kill things for XP and loot, level up your battleframes and reach elite ranks
-- Abilities, jets with energy, SuperCharge and health that regenerates out of combat
-- Deployables, vehicles, gliders, thumpers, meldings and the Melding Repulsor
-- LGV races and the Kisuton LGV challenges
-- Walk from Coral Forest into Sertão, the outposts have their services from the replays
-- Customize your frames in the garage with warpaints, patterns and decals, or change your looks with New You
-- Friends lists, duels, zone chat, emotes, armies and leaderboards
-- Exchange currencies and red beans
+- Combat works like it did on the live servers, the server simulates weapons and abilities, with damage types, headshots, crits, deaths, respawns and duels
+- Creatures and NPCs spawn from the game's own spawn tables, they wander, patrol, aggro and fight back with their weapons and abilities, e.g. the Brontodon herds of New Eden or the NPC gunners on Engineer turrets
+- Your battleframes progress with XP, loot, levels, elite ranks, modules and perks
+- Call down and use deployables, vehicles, gliders, thumpers, turrets, carryables and meldings
+- World deployables, outpost services and encounters are placed like in the replays, plus the LGV races and the Kisuton LGV challenges
+- One server runs several zones, so you can walk from Coral Forest into Sertão, or travel to other zones and into instances
+- The garage, New You and the currency and red bean exchanges work
+- Friends lists, zone chat, emotes, armies and leaderboards
 - Your character, inventory, loadouts and progress are saved
 
 ### Launcher
 
-- Finds your Firefall install and sets up the client, the database and the world on the first start
-- PLAY NOW! starts the server and logs you in with an account it made for you
-- START SERVER and STOP SERVER run the server without the game
-- Restore client puts the client back the way it was and removes the certificate again
+- Finds your Firefall install and sets up the client, "Restore client" puts it back the way it was
+- PLAY NOW! starts the server and logs you in with an account it created for you, START SERVER only runs the server
+- Updates the server on its own, so you don't have to download a new package for every PIN fix
+- Settings show where Calldown keeps its data and how much space it takes, and can move it to another folder
 - Looks like the original Firefall launcher, banners included
 
 ### Server
 
-- PIN simulates weapons, physics, abilities and NPCs on the server, the NPCs find their way on navmeshes baked from the zones
-- Every message goes through AeroMessages with the 1962 client's fields
-- RIN replaces PIN's old web hosts, and the GameServer loads and saves characters through RIN.InternalAPI
-- PIN's and RIN's `CHANGELOG.md` have the details
+- PIN simulates weapons, physics on the zones' own collision, the abilities of the SDB and NPCs on navmeshes baked from the zones
+- Every message goes through AeroMessages with the 1962 client's fields, the server resends what the client didn't acknowledge and drops clients that went quiet
+- RIN replaces PIN's old web hosts and handles accounts, characters, loadouts, inventory, the social features and the streamed assets, the GameServer loads and saves characters through RIN.InternalAPI
+- Admin commands for testing, `/help` lists them
+- For the details, check PIN's and RIN's `CHANGELOG.md`
 
 ### Build and Infrastructure
 
-- One package with all server parts on a single bundled .NET 10 runtime, plus a portable PostgreSQL
+- One package with all the server parts on a single bundled .NET 10 runtime, plus a portable PostgreSQL
 - The launcher supervises the server parts and takes them down with it, even when it gets killed
+- GitHub releases carry the package, the server on its own and its manifest
