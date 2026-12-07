@@ -36,7 +36,12 @@ public sealed partial class SetupStep(string name) : ObservableObject
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly LauncherSettings _settings = LauncherSettings.Load();
+    private readonly ServerUpdates _updates;
     private Process? _game;
+    private CancellationTokenSource? _updateCancel;
+
+    // The server update the player said "Later" to, offered again on the next start
+    private string? _skippedVersion;
 
     public MainViewModel()
     {
@@ -60,6 +65,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         Releases = Changelog.Load();
 
+        _updates = new ServerUpdates(_settings);
+        _ = CheckForUpdateAsync(ignoreSkipped: false);
     }
 
     public Supervisor Supervisor { get; }
@@ -78,9 +85,9 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ServerSetUp => _settings.ServerSetUp;
 
     // Until something was tried, so a failed setup keeps its rows with the reason
-    public bool ShowNotSetUp => !ServerSetUp && !Busy && Supervisor.Parts.All(p => p.State == PartState.Waiting);
+    public bool ShowNotSetUp => !ServerSetUp && !Busy && !ShowUpdateSteps && Supervisor.Parts.All(p => p.State == PartState.Waiting);
 
-    public bool ShowParts => !ShowNotSetUp;
+    public bool ShowParts => !ShowNotSetUp && !ShowUpdateSteps;
 
     public bool IsSettingUp => Busy && !ServerSetUp && Supervisor.IsRunning;
 
@@ -108,7 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
     private Page _page;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(ServerCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand), nameof(MoveDataCommand), nameof(ChangeInstallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PlayCommand), nameof(ServerCommand), nameof(RunSetupCommand), nameof(RestoreClientCommand), nameof(MoveDataCommand), nameof(ChangeInstallCommand), nameof(UpdateServerCommand))]
     [NotifyPropertyChangedFor(nameof(PlayText), nameof(ServerText), nameof(ServerButtonText), nameof(ShowNotSetUp), nameof(ShowParts), nameof(IsSettingUp))]
     private bool _busy;
 
@@ -168,10 +175,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _settingsMessage = "";
 
-    public string PlayText => Playing ? "PLAYING…" : Busy ? "STARTING…" : "PLAY";
+    public string PlayText => Playing ? "PLAYING…" : Busy ? Updating ? "UPDATING…" : "STARTING…" : "PLAY";
 
     public string ServerText =>
-        Busy ? ServerSetUp ? "starting" : "setting up"
+        Updating && Update is { } updating ? $"updating to {updating.Manifest.Version}"
+        : Busy ? ServerSetUp ? "starting" : "setting up"
         : !ServerSetUp && Supervisor.Parts.All(p => p.State == PartState.Waiting) ? "not set up yet"
         : Supervisor.IsRunning && Supervisor.Matrix.State == PartState.Ready ? "running"
         : Supervisor.Parts.Any(p => p.State == PartState.Failed) ? "failed"
@@ -229,6 +237,209 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         UseInstall(install);
+    }
+
+    public string ServerVersion => ServerStacks.Active?.Version ?? "unknown";
+
+    // The newest server, when it's newer than the one in use
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowUpdateOffer), nameof(UpdateTitle), nameof(UpdateDetail), nameof(UpdateText), nameof(CanInstallUpdate), nameof(HasReleasePage))]
+    [NotifyCanExecuteChangedFor(nameof(UpdateServerCommand))]
+    private ServerUpdate? _update;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowUpdateOffer), nameof(PlayText), nameof(ServerText))]
+    [NotifyCanExecuteChangedFor(nameof(CancelUpdateCommand))]
+    private bool _updating;
+
+    // Stays after a failed update, so its rows keep the reason until the next start
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowParts), nameof(ShowNotSetUp))]
+    private bool _showUpdateSteps;
+
+    [ObservableProperty]
+    private string _updateStatus = "";
+
+    public ObservableCollection<UpdateStep> UpdateSteps { get; } = [];
+
+    public bool ShowUpdateOffer => Update is not null && !Updating;
+
+    public string UpdateTitle => Update is { } update ? $"Server {update.Manifest.Version} is out" : "";
+
+    public string UpdateDetail =>
+        Update is { Manifest.Size: { } size } ? $"you have {ServerVersion} · {DataFolder.Format(size)}" : $"you have {ServerVersion}";
+
+    public string UpdateText =>
+        Update is not { } update ? ""
+        : update.Blocked is { } blocked ? $"{blocked}, the full package has it."
+        : Supervisor.IsRunning ? "The server keeps running while it downloads, then restarts, so everyone on it gets logged out."
+        : "It downloads now and runs from the next start.";
+
+    public bool CanInstallUpdate => Update is { Blocked: null };
+
+    public bool HasReleasePage => Update?.ReleasePage is not null;
+
+    public IReadOnlyList<ServerVersionRow> ServerVersions =>
+        ServerStacks.Installed()
+            .Select(s => new ServerVersionRow(s.Manifest, s.Folder, s.Manifest.Version == ServerVersion && (s.Folder is null) == (ServerStacks.ActiveDir is null), UseServerVersion))
+            .ToList();
+
+    private async Task CheckForUpdateAsync(bool ignoreSkipped)
+    {
+        try
+        {
+            var update = await _updates.CheckAsync(CancellationToken.None);
+            var skipped = !ignoreSkipped && update?.Manifest.Version == _skippedVersion;
+            Ui.Run(() =>
+            {
+                Update = skipped ? null : update;
+                UpdateStatus = update is null ? $"Server {ServerVersion} is the newest"
+                    : skipped ? $"Server {update.Manifest.Version} is out, offered again on the next start"
+                    : update.Blocked ?? $"Server {update.Manifest.Version} is out, UPDATE is in the SERVER tab";
+            });
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or IOException)
+        {
+            FileLogger.Instance.LogWarning("Checking for a server update failed: {Error}", e.Message);
+            Ui.Run(() => UpdateStatus = $"Couldn't check for a server update: {e.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task CheckNowAsync()
+    {
+        UpdateStatus = "Checking…";
+        await CheckForUpdateAsync(ignoreSkipped: true);
+    }
+
+    [RelayCommand]
+    private void SkipUpdate()
+    {
+        if (Update is { } update)
+        {
+            _skippedVersion = update.Manifest.Version;
+            Update = null;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenRelease()
+    {
+        if (Update?.ReleasePage is { } page)
+        {
+            Shell.Open(page);
+        }
+    }
+
+    /// <summary>
+    /// Downloads and installs the newest server while the old one keeps running, then restarts it if it ran.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUpdateServer))]
+    private async Task UpdateServerAsync()
+    {
+        if (Update is not { Blocked: null } update)
+        {
+            return;
+        }
+
+        Message = "";
+        ShowNews = false;
+        var download = new UpdateStep("Download");
+        var check = new UpdateStep("Check");
+        var installStep = new UpdateStep("Install");
+        var restart = new UpdateStep("Restart");
+        var wasRunning = Supervisor.IsRunning;
+        UpdateSteps.Clear();
+        foreach (var step in wasRunning ? [download, check, installStep, restart] : new[] { download, check, installStep })
+        {
+            UpdateSteps.Add(step);
+        }
+
+        ShowUpdateSteps = true;
+        Updating = true;
+        Busy = true;
+        _updateCancel = new CancellationTokenSource();
+        var current = download;
+        try
+        {
+            var progress = new Progress<UpdateProgress>(p =>
+            {
+                current = p.Stage switch
+                {
+                    UpdateStage.Download => download,
+                    UpdateStage.Check => check,
+                    _ => installStep,
+                };
+                foreach (var done in UpdateSteps.TakeWhile(s => s != current).Where(s => s.State != PartState.Ready))
+                {
+                    done.Set(PartState.Ready, done == download ? "Done" : done.Status);
+                }
+
+                current.Set(PartState.Starting, p.Detail, p.Fraction);
+            });
+
+            await ServerUpdates.InstallAsync(update, progress, _updateCancel.Token);
+            check.Set(PartState.Ready, "SHA-256 matches");
+            installStep.Set(PartState.Ready, $"Server {update.Manifest.Version}");
+            FileLogger.Instance.LogInformation("Installed server {Version}", update.Manifest.Version);
+            Update = null;
+            UpdateStatus = $"Server {update.Manifest.Version} in use";
+            OnPropertyChanged(nameof(ServerVersion));
+        }
+        catch (OperationCanceledException)
+        {
+            current.Set(PartState.Failed, "Cancelled");
+            Message = $"Server {ServerVersion} stays.";
+            return;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            FileLogger.Instance.LogError(e, "Installing server {Version} failed", update.Manifest.Version);
+            current.Set(PartState.Failed, e.Message);
+            Message = $"The update failed, server {ServerVersion} stays.";
+            return;
+        }
+        finally
+        {
+            _updateCancel.Dispose();
+            _updateCancel = null;
+            Updating = false;
+            Busy = false;
+        }
+
+        if (wasRunning && Install is { IsValid: true } install)
+        {
+            restart.Set(PartState.Starting, "Stopping the old server");
+            await Supervisor.StopAsync();
+            ShowUpdateSteps = false;
+            await StartServerAsync(install);
+        }
+        else
+        {
+            ShowUpdateSteps = false;
+        }
+    }
+
+    private bool CanUpdateServer() => Update is { Blocked: null } && !Busy && !Moving;
+
+    // Only while it downloads and unpacks, switching over isn't cancelled halfway
+    [RelayCommand(CanExecute = nameof(Updating))]
+    private void CancelUpdate() => _updateCancel?.Cancel();
+
+    private void UseServerVersion(ServerVersionRow row)
+    {
+        if (Supervisor.IsRunning || Busy)
+        {
+            SettingsMessage = "Stop the server first, it runs from that folder";
+            return;
+        }
+
+        ServerStacks.Use(row.Folder);
+        FileLogger.Instance.LogInformation("Switched to server {Version}", row.Version);
+        SettingsMessage = $"Server {row.Version} runs from the next start";
+        OnPropertyChanged(nameof(ServerVersion));
+        OnPropertyChanged(nameof(ServerVersions));
+        _ = CheckForUpdateAsync(ignoreSkipped: false);
     }
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
@@ -298,6 +509,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Busy = true;
         ShowNews = false;
+        ShowUpdateSteps = false;
         try
         {
             // Whatever is left of a start that failed would hold the ports
@@ -413,6 +625,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         SettingsMessage = "";
         UpdateClientStatus();
+        OnPropertyChanged(nameof(ServerVersions));
         Page = Page.Settings;
 
         await MeasureAsync();
@@ -589,6 +802,7 @@ public sealed partial class MainViewModel : ObservableObject
         Ui.Run(() =>
         {
             OnPropertyChanged(nameof(ServerText));
+            OnPropertyChanged(nameof(UpdateText));
             OnPropertyChanged(nameof(ServerButtonText));
             OnPropertyChanged(nameof(ShowNotSetUp));
             OnPropertyChanged(nameof(ShowParts));

@@ -37,6 +37,7 @@ public static class StateConverters
         {
             "running" => new SolidColorBrush(Color.Parse("#5FB878")),
             "starting" or "setting up" => new SolidColorBrush(Color.Parse("#E0B04C")),
+            _ when text?.StartsWith("updating", StringComparison.Ordinal) == true => new SolidColorBrush(Color.Parse("#E0B04C")),
             "failed" => new SolidColorBrush(Color.Parse("#E05A4C")),
             _ => new SolidColorBrush(Color.Parse("#6B7380")),
         }
