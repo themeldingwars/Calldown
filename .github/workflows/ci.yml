@@ -99,5 +99,40 @@ jobs:
         if: matrix.platform.name == 'Windows'
         uses: actions/upload-artifact@v7
         with:
-          path: Calldown/artifacts/package/*.zip
+          path: Calldown/artifacts/package/Calldown-0*.zip
           archive: false
+      # The launcher's server update: the server on its own and its manifest
+      - name: Upload Server
+        if: matrix.platform.name == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Calldown/artifacts/package/Calldown-stack-*.zip
+          archive: false
+      - name: Upload Server Manifest
+        if: matrix.platform.name == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Calldown/artifacts/package/Calldown-stack-*.json
+          archive: false
+
+  # Started by hand for a commit on master. Its own job, so only gh gets a token that can write
+  release:
+    name: Release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Package and Server
+        uses: actions/download-artifact@v8
+        with:
+          pattern: Calldown-*
+          path: release
+          merge-multiple: true
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r '.version' release/Calldown-stack-*.json)
+          gh release create "v$version" release/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Calldown $version" --notes ""
