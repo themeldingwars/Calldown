@@ -66,7 +66,7 @@ public sealed partial class MainViewModel : ObservableObject
         Releases = Changelog.Load();
 
         _updates = new ServerUpdates(_settings);
-        _ = CheckForUpdateAsync(ignoreSkipped: false);
+        _ = CheckForUpdatesAsync();
     }
 
     public Supervisor Supervisor { get; }
@@ -283,6 +283,20 @@ public sealed partial class MainViewModel : ObservableObject
         ServerStacks.Installed()
             .Select(s => new ServerVersionRow(s.Manifest, s.Folder, s.Manifest.Version == ServerVersion && (s.Folder is null) == (ServerStacks.ActiveDir is null), UseServerVersion))
             .ToList();
+
+    // The launcher stays open for days on a host, so a check at start isn't enough
+    private async Task CheckForUpdatesAsync()
+    {
+        await CheckForUpdateAsync(ignoreSkipped: false);
+        using var timer = new PeriodicTimer(TimeSpan.FromHours(3));
+        while (await timer.WaitForNextTickAsync())
+        {
+            if (!Updating)
+            {
+                await CheckForUpdateAsync(ignoreSkipped: false);
+            }
+        }
+    }
 
     private async Task CheckForUpdateAsync(bool ignoreSkipped)
     {
