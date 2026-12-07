@@ -130,6 +130,8 @@ jobs:
           pattern: Calldown-*
           path: release
           merge-multiple: true
+          # The zips are release assets, not something to unpack
+          skip-decompress: true
       - name: Create Release
         env:
           GH_TOKEN: ${{ github.token }}
