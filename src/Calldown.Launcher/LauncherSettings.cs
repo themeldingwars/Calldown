@@ -36,6 +36,9 @@ public sealed class LauncherSettings
     public string Collision { get; set; } = "zone+assets";
     public PortSettings Ports { get; set; } = new();
 
+    // Where server updates come from, a fork's repository for its own releases
+    public string ReleaseSource { get; set; } = "themeldingwars/Calldown";
+
     // The version that last showed WHAT'S NEW and its changelog, a newer version with another changelog gets the dot
     public string? ChangelogShownVersion { get; set; }
     public string? ChangelogShownHash { get; set; }

@@ -13,6 +13,11 @@ internal static partial class Program
     {
         ProcessJob.Enter();
 
+        if (args.Contains("--update-server"))
+        {
+            return UpdateServerAsync().GetAwaiter().GetResult();
+        }
+
         if (args.Contains("--headless"))
         {
             return RunHeadlessAsync().GetAwaiter().GetResult();
@@ -80,6 +85,66 @@ internal static partial class Program
         Console.WriteLine("Stopping");
         await supervisor.StopAsync();
         return started ? 0 : 1;
+    }
+
+    // Installs the newest server for a PC that only hosts, it runs from the next --headless start
+    private static async Task<int> UpdateServerAsync()
+    {
+        AttachConsole(-1);
+
+        var settings = LauncherSettings.Load();
+        Console.WriteLine($"Server {ServerStacks.Active?.Version ?? "unknown"} in use");
+        ServerUpdate? update;
+        try
+        {
+            update = await new ServerUpdates(settings).CheckAsync(CancellationToken.None);
+        }
+        catch (HttpRequestException e)
+        {
+            Console.Error.WriteLine($"Couldn't check for a server update: {e.Message}");
+            return 1;
+        }
+
+        if (update is null)
+        {
+            Console.WriteLine("It's the newest");
+            return 0;
+        }
+
+        if (update.Blocked is { } blocked)
+        {
+            Console.Error.WriteLine($"{blocked}, get the full package from {update.ReleasePage ?? "the release"}");
+            return 1;
+        }
+
+        Console.WriteLine($"Installing server {update.Manifest.Version}");
+        var last = "";
+        var progress = new Progress<UpdateProgress>(p =>
+        {
+            var line = $"{p.Stage}: {p.Detail}";
+            if (p.Stage != UpdateStage.Download || p.Fraction is 0 or 1)
+            {
+                if (line != last)
+                {
+                    Console.WriteLine(line);
+                }
+
+                last = line;
+            }
+        });
+
+        try
+        {
+            await ServerUpdates.InstallAsync(update, progress, CancellationToken.None);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"The update failed, the server in use stays: {e.Message}");
+            return 1;
+        }
+
+        Console.WriteLine($"Server {update.Manifest.Version} runs from the next start");
+        return 0;
     }
 
     [LibraryImport("kernel32.dll")]
