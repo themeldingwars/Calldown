@@ -9,7 +9,7 @@
         Title="Calldown"
         Icon="/Assets/calldown.ico"
         Width="1040" Height="737" CanResize="False"
-        SystemDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent"
+        WindowDecorations="None" TransparencyLevelHint="Transparent" Background="Transparent"
         WindowStartupLocation="CenterScreen">
 
   <Window.DataTemplates>
