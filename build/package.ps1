@@ -5,7 +5,8 @@ and RIN's SQL scripts.
 
 .EXAMPLE
 ./build/package.ps1 -Zip
-Also writes artifacts/package/Calldown-<version>-win-x64.zip.
+Also writes artifacts/package/Calldown-<version>-win-x64.zip, and the server on its own for the launcher's server
+update: Calldown-stack-<version>-win-x64.zip with its manifest Calldown-stack-<version>-win-x64.json.
 #>
 param(
     [string] $Output = (Join-Path $PSScriptRoot '..\artifacts\package'),
@@ -39,6 +40,17 @@ $apps = @(
 )
 
 $runtime = Join-Path $package 'runtime'
+
+# dotnet finds the local tool manifest from the current directory
+Push-Location $calldown
+try {
+    & dotnet tool restore | Out-Null
+    $version = & dotnet nbgv get-version -v SemVer2
+    $contract = & dotnet msbuild 'src\Calldown.Launcher\Calldown.Launcher.csproj' -getProperty:StackContract
+}
+finally {
+    Pop-Location
+}
 
 # A release builds the commits in stack.json, a local package from other commits is only for testing
 $stack = Get-Content (Join-Path $calldown 'stack.json') -Raw | ConvertFrom-Json
@@ -104,6 +116,22 @@ $rinSql = Join-Path $server 'rin-sql'
 New-Item -ItemType Directory -Force (Join-Path $rinSql 'Data') | Out-Null
 Copy-Item (Join-Path $TmwRoot 'RIN.WebAPI\sql\webapi_schema.sql') $rinSql
 Copy-Item (Join-Path $TmwRoot 'RIN.WebAPI\sql\Data\*.sql') (Join-Path $rinSql 'Data')
+
+# Which server this is, the launcher compares it with the newest release's. The runtime is major.minor, the apps roll
+# forward to any patch of it
+$stackManifest = [ordered]@{
+    version = $version
+    contract = [int]$contract
+    runtime = ($DotnetVersion -split '\.')[0..1] -join '.'
+    built = (Get-Date).ToUniversalTime().ToString('o')
+    commits = [ordered]@{
+        Calldown = (git -C $calldown rev-parse HEAD)
+        PIN = (git -C (Join-Path $TmwRoot 'PIN') rev-parse HEAD)
+        'RIN.WebAPI' = (git -C (Join-Path $TmwRoot 'RIN.WebAPI') rev-parse HEAD)
+        SDBrowser = (git -C (Join-Path $TmwRoot 'SDBrowser') rev-parse HEAD)
+    }
+}
+$stackManifest | ConvertTo-Json | Set-Content (Join-Path $server 'stack.json') -Encoding utf8
 
 $pgZip = Join-Path $cache "postgresql-$PostgresVersion-windows-x64-binaries.zip"
 if (-not (Test-Path $pgZip)) {
@@ -181,19 +209,23 @@ $size = (Get-ChildItem $package -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ("Package in {0}, {1:N0} MB" -f $package, $size)
 
 if ($Zip) {
-    # dotnet finds the local tool manifest from the current directory
-    Push-Location $calldown
-    try {
-        & dotnet tool restore | Out-Null
-        $version = & dotnet nbgv get-version -v SemVer2
-    }
-    finally {
-        Pop-Location
-    }
     $zipPath = Join-Path $Output "Calldown-$version-win-x64.zip"
     if (Test-Path $zipPath) {
         Remove-Item $zipPath
     }
     Compress-Archive $package $zipPath -CompressionLevel Optimal
     Write-Host "Zipped into $zipPath"
+
+    # The server folder's content at the zip's root, the launcher unpacks it into a folder of its own
+    $stackZipName = "Calldown-stack-$version-win-x64.zip"
+    $stackZip = Join-Path $Output $stackZipName
+    if (Test-Path $stackZip) {
+        Remove-Item $stackZip
+    }
+    Compress-Archive (Join-Path $server '*') $stackZip -CompressionLevel Optimal
+    $stackManifest.zip = $stackZipName
+    $stackManifest.size = (Get-Item $stackZip).Length
+    $stackManifest.sha256 = (Get-FileHash $stackZip -Algorithm SHA256).Hash
+    $stackManifest | ConvertTo-Json | Set-Content (Join-Path $Output "Calldown-stack-$version-win-x64.json") -Encoding utf8
+    Write-Host ("Zipped the server into {0}, {1:N0} MB" -f $stackZip, ($stackManifest.size / 1MB))
 }

@@ -15,6 +15,10 @@
     <RinRoot Condition="'$(RinRoot)' == ''">$(TmwRoot)RIN.WebAPI\</RinRoot>
     <SDBrowserRoot Condition="'$(SDBrowserRoot)' == ''">$(TmwRoot)SDBrowser\</SDBrowserRoot>
     <DropPodRoot Condition="'$(DropPodRoot)' == ''">$(TmwRoot)DropPod\</DropPodRoot>
+
+    <!-- How the launcher starts the server: folders, exe names, settings. Raise it when that changes, a launcher only
+         installs server updates with its own number -->
+    <StackContract>1</StackContract>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94">
