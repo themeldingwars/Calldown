@@ -39,7 +39,8 @@ $apps = @(
     @{ Name = 'db-setup'; Project = 'Calldown\src\Calldown.DbSetup\Calldown.DbSetup.csproj'; Retarget = $false }
 )
 
-$runtime = Join-Path $package 'runtime'
+# In the server folder, so a server update brings its own runtime and its apps find it at the same relative path
+$runtime = Join-Path $server 'runtime'
 
 # dotnet finds the local tool manifest from the current directory
 Push-Location $calldown
