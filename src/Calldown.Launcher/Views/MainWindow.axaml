@@ -231,9 +231,12 @@
       <StackPanel Orientation="Horizontal" Spacing="12">
         <Button Content="{Binding ServerButtonText}" Command="{Binding ServerCommand}" />
         <Button Content="Open logs" Command="{Binding OpenLogsCommand}" Classes="link" VerticalAlignment="Center" />
+        <!-- A server update doesn't change the launcher, so both versions -->
         <TextBlock Classes="muted" VerticalAlignment="Center" Margin="12,0,0,0">
           <Run Text="Calldown" />
           <Run Text="{Binding Version}" />
+          <Run Text="· server" />
+          <Run Text="{Binding ServerVersion}" />
         </TextBlock>
       </StackPanel>
     </StackPanel>
