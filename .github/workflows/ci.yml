@@ -137,4 +137,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -r '.version' release/Calldown-stack-*.json)
-          gh release create "v$version" release/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Calldown $version" --notes ""
+          gh release create "v$version" release/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Calldown $version" --generate-notes
