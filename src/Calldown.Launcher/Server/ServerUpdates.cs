@@ -117,6 +117,11 @@ public sealed class ServerUpdates(LauncherSettings settings)
                 throw new InvalidDataException($"The zip doesn't hold server {manifest.Version}");
             }
 
+            if (!Directory.Exists(Path.Combine(unpack, "runtime")))
+            {
+                throw new InvalidDataException($"Server {manifest.Version} has no .NET runtime, its apps couldn't start");
+            }
+
             ct.ThrowIfCancellationRequested();
             DeleteFolder(target);
             Directory.Move(unpack, target);

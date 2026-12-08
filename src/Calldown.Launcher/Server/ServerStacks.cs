@@ -11,16 +11,10 @@ public static class ServerStacks
     private static string CurrentFile => Path.Combine(Dir, "current");
 
     /// <summary>
-    /// The folder of the update in use, null for the package's server. An update without its manifest counts as gone, one
-    /// this launcher can't run too, e.g. after unpacking an older package over a newer one.
+    /// The folder of the update in use, null for the package's server. An update that can't run counts as gone, see Runs.
     /// </summary>
     public static string? ActiveDir =>
-        ReadCurrent() is { } version
-        && Path.Combine(Dir, version) is var dir
-        && StackManifest.Read(Path.Combine(dir, StackManifest.FileName)) is { } manifest
-        && Fits(manifest) is null
-            ? dir
-            : null;
+        ReadCurrent() is { } version && Path.Combine(Dir, version) is var dir && Runs(dir) ? dir : null;
 
     public static StackManifest? Package => StackManifest.Read(Path.Combine(Paths.PackageServerDir, StackManifest.FileName));
 
@@ -42,7 +36,7 @@ public static class ServerStacks
             installed.AddRange(
                 Directory.GetDirectories(Dir)
                     .Select(dir => (Manifest: StackManifest.Read(Path.Combine(dir, StackManifest.FileName)), Folder: dir))
-                    .Where(s => s.Manifest is not null && Fits(s.Manifest) is null)
+                    .Where(s => s.Manifest is not null && Runs(s.Folder))
                     .OrderByDescending(s => s.Manifest!, Comparer<StackManifest>.Create((a, b) => StackManifest.Compare(a.Version, b.Version)))
                     .Select(s => (s.Manifest!, (string?)Path.GetFileName(s.Folder)))
             );
@@ -79,21 +73,15 @@ public static class ServerStacks
                 : $"Server {manifest.Version} is for an older Calldown";
         }
 
-        return HasRuntime(manifest.Runtime) ? null : $"Server {manifest.Version} needs .NET {manifest.Runtime}, which this Calldown doesn't have";
+        return null;
     }
 
-    // The apps are framework-dependent, any patch of the runtime's major.minor runs them
-    private static bool HasRuntime(string runtime)
-    {
-        var shared = Path.Combine(Paths.PackageRoot, "runtime", "shared", "Microsoft.AspNetCore.App");
-        if (!Directory.Exists(shared))
-        {
-            // Run from source, the apps use the installed .NET
-            return true;
-        }
-
-        return Directory.GetDirectories(shared).Any(dir => Path.GetFileName(dir).StartsWith(runtime + ".", StringComparison.Ordinal));
-    }
+    // Without its manifest an update counts as gone, without a contract this launcher speaks it's from an older or
+    // newer package. Server 0.1.62 shipped without runtime\ and its apps can't start
+    private static bool Runs(string dir) =>
+        StackManifest.Read(Path.Combine(dir, StackManifest.FileName)) is { } manifest
+        && Fits(manifest) is null
+        && Directory.Exists(Path.Combine(dir, "runtime"));
 
     /// <summary>
     /// Deletes every update but the one in use and the newest other one, so going back stays possible.
