@@ -21,6 +21,34 @@ Keep in mind, that the launcher folds the last two under "Under the Hood", so pl
 
 ---
 
+## 2026-12-09
+
+Mostly weapon fixes from Xsear this time, plus a few things that didn't make it into the first release.
+
+### In the game
+
+- Charge weapons fire when you let go of the trigger, with as much charge as you built up
+- Lock-on weapons home in on the target you locked
+- Your frame's accuracy, charge-up, reload, clip size and ammo capacity bonuses apply to your weapons
+- Elite rank bonuses apply right from the login
+- "Refresh!" and the High Yield Capacitors module reset your ability cooldowns
+- Heals show their numbers, and abilities that pick their targets by health also pick deployables and vehicles
+- Deployables take their owner's faction where the game asks for it
+
+### Fixed
+
+- Fast travel and respawns at the outposts of Sertão and Devil's Tusk no longer put you inside the SIN tower
+- Reloading, switching fire modes and scopes, burst fire, spin-up weapons like the Rotary Cannon and the HMG, the arcs of lobbed projectiles and hits on targets that just became unhittable
+
+### Server
+
+- NPCs that die send the `Killed` message with their killer, like live did
+
+### Build and Infrastructure
+
+- PIN pinned to `707b0aa1`
+- GitHub generates the release notes
+
 ## 2026-12-07
 
 Firefall on your own PC, without Docker, without the .NET SDK and without having to set up a server by hand. The last release of the server was PIN 1.2.0 back in June 2023, at that point you could log in, walk around New Eden and that was about it. Since then PIN has grown into an actual game server and RIN.WebAPI answers everything the client asks the web for. As such, this list is quite a bit longer than what you'll see in later updates.
