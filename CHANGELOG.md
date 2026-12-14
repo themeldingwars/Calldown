@@ -21,9 +21,57 @@ Keep in mind, that the launcher folds the last two under "Under the Hood", so pl
 
 ---
 
+## 2026-12-14
+
+> Heads-up: The world cache gets rebuilt on the first start after the update, as such the first start takes a while longer.
+
+Mostly abilities this time, plus the LGV rental terminals.
+
+### In the game
+
+- Rent an LGV at the LGV rental terminals for 5 credits, it's yours until you get out or leave the zone (PIN #128)
+- Fuel Air Bomb, Fuel Cloud, Pulsar, Poison Trail, Smoke Screen, Healing Dome, SIN Beacon, Shield Wall with its elemental variants, Overload's special ammo, Eruption's kill explosions and the Supercharge versions of Hellfire and Pulsar work
+- Shooting a Fuel Cloud ignites it and hitting a Pulsar orb makes it explode
+- Homing ability projectiles home in on their target, and ability shots line up with what you see on your screen, spread included
+- Damage, healing, XP, resource, crystite and reputation boosts apply, and the rewards show their boosted share
+- The LGV race grants its XP
+- Calling down more deployables of a type than allowed removes your oldest one, the Mine Launcher does the same with its mines
+- Deployables from abilities face the direction you aimed in
+- Zooming in with a scope applies the scope's effect
+- Overcharge affects overheating, the HKM Enhancer speeds up HKM charging and Supercharge pauses it
+- SIN Scrambler turns a scrambled NPC's allies against it
+- Abilities pick their friends and foes like on live, e.g. launch pads, power-ups and supply packs only affect players
+
+### Fixed
+
+- Collision of terrain and props with small index buffers
+- Shots pass through the shapes they're meant to pass through
+- Cooldowns started by an ability show on the ability you pressed
+- Close-range ability hits right after firing count
+- Fire rate buffs apply from the first shot of a burst, and alt-fire bursts need enough ammo in the clip
+- Leaving a turret removes its effects, and a destroyed turret ejects its gunner
+- The UI shows your level after switching loadouts or respawning
+- 73 duplicate terminals and props are removed from New Eden
+- The LGV race and the Kisuton LGV challenges end and remove their vehicle when you leave the zone (PIN #128)
+
+### Server
+
+- Status effects are sent with their targets, register and pose
+- Zone types and the zone-gated ability checks come from the SDB
+- Instances close after being empty for a minute
+- Carryables that are picked up by interaction offer a hold interaction
+- Encounters free their map marker slots when they remove their markers
+- Zone 1003 has the health and ammo powerups and the creature behaviors for Crash Down
+- Shapes with an empty `DamageMod` count as unset (PIN #122)
+
+### Build and Infrastructure
+
+- PIN pinned to `c9767ec8`, RIN.WebAPI to `5b456ca1`, SDBrowser to `1dd94c2f`
+- FauFau 2.0.11, Serilog 4.4.2 and the other dependency updates in PIN, RIN.WebAPI and SDBrowser
+
 ## 2026-12-09
 
-Mostly weapon fixes from Xsear this time, plus a few things that didn't make it into the first release.
+Mostly weapon fixes this time, plus a few things that didn't make it into the first release.
 
 ### In the game
 
