@@ -21,6 +21,43 @@ Keep in mind, that the launcher folds the last two under "Under the Hood", so pl
 
 ---
 
+## 2026-12-16
+
+Mostly weapons, projectiles and grenades this time.
+
+### In the game
+
+- Projectiles bounce
+- Many flying NPCs hover over the ground
+- Chemical, Tesla, Toxic and Freeze grenades leave their lingering area effects
+- Vehicles keep rolling and slow down after you bail out
+
+### Fixed
+
+- The server freezing with Necronus
+- Necronus mortars damaging the Chosen around them
+- The dropship's lock-on warning spamming
+- Turret projectiles come out of the muzzle
+- Health percentages round up and use the right values
+- Overheated weapons are handled on the server
+- The server respects the bolt action flag of weapons like the Burst Rifle
+- Stat adjustments apply to weapons with built-in modules, like Kara's SMG
+- Some ability projectiles
+
+### Server
+
+- An assert and crash with the debug renderer
+- Projectiles spawn closer to where you aim
+- Weapons that fire overlapping rounds simulate more accurately
+- Weapons simulate correctly when their stats change while firing
+- Server and client agree better on NPC positions when checking hits
+- The spread of weapons with non-standard weapon agility
+- Poses load all the data hit checks need
+
+### Build and Infrastructure
+
+- PIN pinned to `e7e233d8`
+
 ## 2026-12-14
 
 > Heads-up: The world cache gets rebuilt on the first start after the update, as such the first start takes a while longer.
