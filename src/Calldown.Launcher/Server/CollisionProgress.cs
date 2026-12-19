@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 namespace Calldown.Launcher.Server;
 
 /// <summary>
-/// Turns the CollisionGenerator's log into a progress value. Zone and asset phases count their items, the navmesh bake
-/// logs nothing until it's done, so that part advances with the time a bake usually takes.
+/// Turns the CollisionGenerator's log into a progress value. Zone and asset phases count their items. A bake by chunk
+/// cell counts its cells, a bake of the whole zone at once logs nothing until it's done, so that part advances with the
+/// time a bake usually takes.
 /// </summary>
 public sealed partial class CollisionProgress
 {
@@ -13,6 +14,10 @@ public sealed partial class CollisionProgress
     private const double ZoneShare = 0.03;
     private const double AssetShare = 0.01;
     private const double NavmeshGatherShare = 0.17;
+
+    // Shares of a cell bake of zone 448: triangles 6 s and the seven navmeshes 8 s, the tiles take the other 9 minutes
+    private const double TriangulateShare = 0.01;
+    private const double AssemblyShare = 0.02;
 
     // One navmesh for small agents and one for large ones, each bake slows down towards its end if it takes longer
     private const int Bakes = 2;
@@ -25,6 +30,7 @@ public sealed partial class CollisionProgress
     private DateTime _bakeStarted;
     private int _bakesDone;
     private bool _includeAssets;
+    private bool _byCell;
 
     private enum Phase
     {
@@ -33,6 +39,8 @@ public sealed partial class CollisionProgress
         Assets,
         NavmeshGather,
         NavmeshBake,
+        NavmeshTiles,
+        NavmeshAssembly,
         Done,
     }
 
@@ -42,6 +50,7 @@ public sealed partial class CollisionProgress
         _total = 0;
         _done = 0;
         _bakesDone = 0;
+        _byCell = false;
         _started = DateTime.UtcNow;
         _includeAssets = includeAssets;
     }
@@ -79,10 +88,23 @@ public sealed partial class CollisionProgress
             _total = int.Parse(count.Groups[1].Value, CultureInfo.InvariantCulture);
             _done = 0;
         }
+        else if (Pending().Match(message) is { Success: true } pending)
+        {
+            // "Triangles: 0 chunk(s) current, 43 to triangulate", "Tiles: 0 chunk cell(s) current, 118 to build"
+            _byCell = true;
+            Enter(pending.Groups[1].Value == "Tiles" ? Phase.NavmeshTiles : Phase.NavmeshGather);
+            _total = int.Parse(pending.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+        else if (message.StartsWith("Assembling ", StringComparison.Ordinal))
+        {
+            _phase = Phase.NavmeshAssembly;
+        }
         else if (
             (_phase == Phase.Zone && message.Contains(": Processed ", StringComparison.Ordinal))
             || (_phase == Phase.Assets && message.Contains(": Loaded ", StringComparison.Ordinal))
             || (_phase == Phase.NavmeshGather && ChunkStatics().IsMatch(message))
+            || (_phase == Phase.NavmeshTiles && message.StartsWith("Cell (", StringComparison.Ordinal))
+            || (_phase == Phase.NavmeshAssembly && message.StartsWith("Navmesh written", StringComparison.Ordinal))
         )
         {
             _done++;
@@ -125,15 +147,20 @@ public sealed partial class CollisionProgress
     {
         var assetShare = _includeAssets ? AssetShare : 0;
         var navmeshStart = ZoneShare + assetShare;
+        var gatherShare = _byCell ? TriangulateShare : NavmeshGatherShare;
         var bakeShare = 1 - navmeshStart - NavmeshGatherShare;
+        var tileShare = 1 - navmeshStart - TriangulateShare - AssemblyShare;
 
         return _phase switch
         {
             Phase.Checking => 0,
             Phase.Zone => ZoneShare * Fraction(),
             Phase.Assets => ZoneShare + (assetShare * Fraction()),
-            Phase.NavmeshGather => navmeshStart + (NavmeshGatherShare * Fraction()),
+            Phase.NavmeshGather => navmeshStart + (gatherShare * Fraction()),
             Phase.NavmeshBake => navmeshStart + NavmeshGatherShare + (bakeShare * Math.Min(1, (_bakesDone + BakeFraction()) / Bakes)),
+            Phase.NavmeshTiles => navmeshStart + TriangulateShare + (tileShare * Fraction()),
+            // The number of navmeshes isn't logged up front, they take seconds anyway
+            Phase.NavmeshAssembly => 1 - AssemblyShare,
             _ => 1,
         };
     }
@@ -160,6 +187,8 @@ public sealed partial class CollisionProgress
             Phase.Assets => _total > 0 ? $"Loading the assets, {_done:N0} of {_total:N0}" : "Loading the assets",
             Phase.NavmeshGather => _total > 0 ? $"Collecting the terrain, {_done:N0} of {_total:N0} chunks" : "Collecting the terrain",
             Phase.NavmeshBake => $"Baking the navmesh, {Math.Min(_bakesDone + 1, Bakes)} of {Bakes}",
+            Phase.NavmeshTiles => _total > 0 ? $"Baking the navmesh, {_done:N0} of {_total:N0} cells" : "Baking the navmesh",
+            Phase.NavmeshAssembly => $"Writing the navmeshes, {_done:N0} written",
             _ => "Done",
         };
 
@@ -193,6 +222,10 @@ public sealed partial class CollisionProgress
     [GeneratedRegex(@"^Baking \S+\.nav ")]
     private static partial Regex BakeStart();
 
-    [GeneratedRegex(@"^Chunk .+: \d+ statics$")]
+    // "Chunk 1_0244_0919: 8448 statics", a cell bake adds the movement blockers and triangles
+    [GeneratedRegex(@"^Chunk .+: \d+ statics(?:,|$)")]
     private static partial Regex ChunkStatics();
+
+    [GeneratedRegex(@"^(Triangles|Tiles): \d+ chunk(?: cell)?\(s\) current, (\d+) to ")]
+    private static partial Regex Pending();
 }
