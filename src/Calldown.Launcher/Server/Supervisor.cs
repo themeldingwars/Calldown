@@ -153,7 +153,10 @@ public sealed class Supervisor
 
         App(Collision, "collision", "CollisionGenerator.exe");
         Collision.Arguments.AddRange(
-            ["--cache-path", Paths.CollisionDir, "--maps-path", install.MapsDir, "--zone-id", _settings.ZoneId.ToString(), "--navmesh"]
+            [
+                "--cache-path", Paths.CollisionDir, "--maps-path", install.MapsDir, "--zone-id", _settings.ZoneId.ToString(), "--navmesh",
+                "--sdb", install.StaticDb, "--movement-blockers", "--flyers", "--climbers",
+            ]
         );
         if (collision.IncludeAssets)
         {
@@ -189,6 +192,8 @@ public sealed class Supervisor
         GameServer.Environment["GameServer__ZoneId"] = _settings.ZoneId.ToString();
         GameServer.Environment["GameServer__PreloadZones"] = _settings.PreloadZones;
         GameServer.Environment["GameServer__LoadMapsCollision"] = collision.Enabled ? "true" : "false";
+        GameServer.Environment["GameServer__NavMeshFlyers"] = "true";
+        GameServer.Environment["GameServer__NavMeshClimbers"] = "true";
         GameServer.Environment["GameServer__CachePath"] = Paths.CollisionDir;
         GameServer.Environment["GameServer__LogOutputs"] = "Console";
         GameServer.Environment["GameServer__LogLevel"] = "Information";
