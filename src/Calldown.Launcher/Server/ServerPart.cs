@@ -22,6 +22,7 @@ public sealed partial class ServerPart(string key, string name) : ObservableObje
     private Process? _process;
     private StreamWriter? _log;
     private bool _stopping;
+    private long _lastOutput;
 
     public string Key { get; } = key;
     public string Name { get; } = name;
@@ -49,6 +50,7 @@ public sealed partial class ServerPart(string key, string name) : ObservableObje
     public Dictionary<string, string> Environment { get; } = [];
     public bool RunOnce { get; set; }
     public Func<CancellationToken, Task<bool>>? HealthCheck { get; set; }
+    // Since the last output line, the game server may load several zones before it's ready
     public TimeSpan StartTimeout { get; set; } = TimeSpan.FromMinutes(2);
 
     // Takes over the status from the plain last output line
@@ -180,8 +182,8 @@ public sealed partial class ServerPart(string key, string name) : ObservableObje
 
     private async Task<bool> WaitForHealthAsync(Process process, CancellationToken ct)
     {
-        var deadline = DateTime.UtcNow + StartTimeout;
-        while (DateTime.UtcNow < deadline)
+        Volatile.Write(ref _lastOutput, DateTime.UtcNow.Ticks);
+        while (DateTime.UtcNow.Ticks - Volatile.Read(ref _lastOutput) < StartTimeout.Ticks)
         {
             if (ct.IsCancellationRequested)
             {
@@ -204,7 +206,7 @@ public sealed partial class ServerPart(string key, string name) : ObservableObje
             await Task.Delay(500, CancellationToken.None);
         }
 
-        Set(PartState.Failed, $"Not healthy after {StartTimeout.TotalSeconds:0} s, see {LogFile}");
+        Set(PartState.Failed, $"Not healthy and silent for {StartTimeout.TotalSeconds:0} s, see {LogFile}");
         await StopAsync();
         Set(PartState.Failed);
         return false;
@@ -217,6 +219,7 @@ public sealed partial class ServerPart(string key, string name) : ObservableObje
             return;
         }
 
+        Volatile.Write(ref _lastOutput, DateTime.UtcNow.Ticks);
         try
         {
             _log?.WriteLine(line);
